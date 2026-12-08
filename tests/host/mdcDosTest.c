@@ -288,6 +288,28 @@ static void test_lockout(void)
 	CHECK(d.state == MDC_DOS_IDLE, "squelch closed: state %d", (int)d.state);
 }
 
+// Live tuning to a shorter trigger run after a longer one: the window restarts, so a burst still mutes once and a
+// stale block from the old window position can't hold a run open
+static void test_set_params(void)
+{
+	mdc_dos_t d;
+	mdc_dos_params_t p;
+	mdc_dos_params_default(&p);
+	p.trig_blocks = 6;
+	mdc_dos_init(&d, &p);
+	clear();
+	add_noise(0, 8000, 0.01);
+	burst_t b = { 0.3, 0.0, 0.0, 1 };
+	add_burst(800, &b);
+	to_pcm(8000);
+	mdc_dos_feed(&d, pcm, 800 + 5 * 40);	// five blocks into the burst: a run of 5 of 6, write position 5
+	p.trig_blocks = 3;
+	mdc_dos_set_params(&d, &p);
+	CHECK(d.win_n == 0 && d.win_pos == 0, "set_params: run %u at %u, not restarted", d.win_n, d.win_pos);
+	mdc_dos_feed(&d, &pcm[1000], 8000 - 1000);
+	CHECK(d.st.triggers == 1, "set_params: %u triggers", d.st.triggers);
+}
+
 int main(int argc, char **argv)
 {
 	const char *dir = argc > 1 ? argv[1] : "../data/voice";
@@ -303,6 +325,7 @@ int main(int argc, char **argv)
 	test_not_mdc();
 	test_cap();
 	test_lockout();
+	test_set_params();
 	free(voice);
 	printf("# %s (%d failures)\n", failures ? "FAILED" : "PASSED", failures);
 	return failures ? 1 : 0;
