@@ -1,0 +1,110 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 The RadioFoundry Authors
+#
+# A fork's web site on GitHub Pages (docs/dev/website.md, A fork's site): on each push to main, build the codec-less
+# firmware of every releasable radio from that commit (as release.yml does for a tag), build the site with those
+# images for the flasher and no build service (--build-api ""), and deploy it to https://<owner>.github.io/<repo>/.
+# The flasher then backs up, installs and restores with this fork's own firmware, and sends nothing to the project's
+# backend. Run by hand, it does the same for main.
+#
+# Forks only: the project's own site is built by Cloudflare Pages (site.yml). Needs Settings > Pages > Source set to
+# "GitHub Actions"; the github-pages environment that setting creates deploys main only.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false   # a deployment in progress finishes; the next push deploys after it
+
+jobs:
+  firmware:
+    # one job per toolchain, every releasable board built with it (tools/release_build.sh), as release.yml
+    name: firmware (${{ matrix.name }})
+    if: github.event.repository.fork
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { toolchain: arm, name: Arm }
+          - { toolchain: csky, name: C-SKY }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: false   # tools/checkout-submodules.sh: the runner image's copies, then the network
+          fetch-depth: 0      # the manifest's commit time
+      # the csky-elf image is public (platform.toml [toolchain] image): pulled without logging in
+      - name: Toolchain (platform.toml [toolchain])
+        id: tc
+        uses: ./.github/actions/toolchain
+        with:
+          toolchain: ${{ matrix.toolchain }}
+      - name: third_party submodules
+        run: tools/checkout-submodules.sh
+      - name: Build and package every releasable board
+        env:
+          RUN: ${{ steps.tc.outputs.run }}   # empty, or the csky-elf image's run.sh
+          TOOLCHAIN: ${{ matrix.toolchain }}
+        run: $RUN tools/release_build.sh --toolchain "$TOOLCHAIN" --version "dev-${GITHUB_SHA::8}" --out dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
+        with:
+          name: pages-firmware-${{ matrix.toolchain }}
+          path: dist/
+          if-no-files-found: ignore   # a toolchain with no releasable board
+
+  site:
+    needs: firmware
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: false
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0   # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python3 -m pip install -q -r site/requirements.txt
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333   # v8.0.2
+        with:
+          pattern: pages-firmware-*
+          path: build/dist
+          merge-multiple: true
+      - name: Build the site
+        env:
+          OWNER: ${{ github.repository_owner }}
+          REPO: ${{ github.event.repository.name }}
+          SERVER: ${{ github.server_url }}
+        run: |
+          set -eu
+          ls build/dist
+          # Pages serves a project site at https://<owner>.github.io/<repo>/, the owner in lower case
+          owner=$(printf '%s' "$OWNER" | tr '[:upper:]' '[:lower:]')
+          python3 site/build.py --strict --out build/site --firmware build/dist --build-api "" \
+            --site-url "https://$owner.github.io/$REPO/" --repo-url "$SERVER/$OWNER/$REPO" --ref "$GITHUB_SHA"
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9   # v5.0.0
+        with:
+          path: build/site
+
+  deploy:
+    needs: site
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write      # the deployment
+      id-token: write   # proves the deployment comes from this workflow
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346   # v5.0.1

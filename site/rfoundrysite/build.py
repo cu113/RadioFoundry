@@ -47,8 +47,11 @@ def release_and_beta(versions, beta):
 
 # feature-matrix.md groups of developer tools that never ship in a release: not on the visitor pages
 BENCH_ONLY = {"Bench"}
-# the production address: link previews need absolute URLs (og:url, og:image)
+# the production address: link previews need absolute URLs (og:url, og:image). A fork's site passes its own
 SITE_URL = "https://radiofoundry.org/"
+# the flasher's build service and flash log (static/js/flasher/app.js API). A fork's site passes "": no service, the
+# flasher installs the site's own images (--firmware)
+BUILD_API = "https://api.radiofoundry.org/v1/"
 # where users help each other: the footer and every failure message link it, next to the GitHub issues
 COMMUNITY_URL = "https://www.facebook.com/groups/radiofoundry/"
 BOARD_ORDER = {"supported": 0, "testing": 1, "in_progress": 2, "planned": 3}
@@ -57,8 +60,11 @@ DOC_ORDER = ("hardware", "install", "codec", "bringup")
 
 
 class Site:
-	def __init__(self, out, repo_url, ref, firmware=None, strict=False, log=print, beta="", i18n_dir=None):
+	def __init__(self, out, repo_url, ref, firmware=None, strict=False, log=print, beta="", i18n_dir=None,
+		     site_url=SITE_URL, build_api=BUILD_API):
 		self.out = out
+		self.site_url = site_url.rstrip("/") + "/"
+		self.build_api = build_api.rstrip("/") + "/" if build_api else ""
 		self.repo_url = repo_url.rstrip("/")
 		self.ref = ref
 		self.firmware = firmware
@@ -174,7 +180,7 @@ class Site:
 			    for f in self.features]
 		return {
 			"site.json": {"format": "rfoundry-site/1", "git": self.git, "version": self.version, "built": self.built,
-				      "release": self.release, "beta": self.beta,
+				      "release": self.release, "beta": self.beta, "api": self.build_api,
 				      "branch": self.branch, "repo": self.repo_url, "community": COMMUNITY_URL, "languages": self.i18n.languages, "default_language": self.i18n.default,
 				      "reports": {"sentry_dsn": self.sentry_dsn}, "tool": self.tool},
 			"radios.json": {"radios": radios, "planned": planned},
@@ -209,7 +215,7 @@ class Site:
 		for m, img in self.releases:
 			out.append({"board": m["board"], "variant": m.get("variant", "full"), "version": m["version"],
 				    "git": m.get("git"), "git_time": m.get("git_time") or self.commit_time(m.get("git_full")),
-				    "features": m.get("features", ""), "off": m.get("off"),
+				    "features": m.get("features", ""), "off": m.get("off"), "build_options": m.get("build_options", {}),
 				    "image": "firmware/%s/%s" % (m["board"], m["image"]["file"]),
 				    "manifest": "firmware/%s/%s" % (m["board"], os.path.basename(img)[:-4] + ".json"),
 				    "size": m["image"]["size"], "sha256": m["image"]["sha256"]})
@@ -245,7 +251,7 @@ class Site:
 				html.escape(self.t(l["code"], "nav.lang_go")), html.escape(self.t(l["code"], "nav.lang_no")),
 				html.escape(l["name"]))
 			for l in self.i18n.languages))) if many else ""
-		page_url = lambda code: SITE_URL + self.i18n.prefix(code) + (rel[:-len("index.html")] if rel.endswith("index.html") else rel)
+		page_url = lambda code: self.site_url + self.i18n.prefix(code) + (rel[:-len("index.html")] if rel.endswith("index.html") else rel)
 		alternates = "".join('<link rel="alternate" hreflang="%s" href="%s">\n' % (l["code"], html.escape(page_url(l["code"])))
 				     for l in self.i18n.languages) if many else ""
 		if many:
@@ -258,8 +264,8 @@ class Site:
 		       "built_at": self.built_at, "built_iso": self.built_iso, "git_full": self.git_full,
 		       "git_stamp": self.git + ("-dirty" if self.git_dirty else ""), "firmware_release": self.firmware_line(lang),
 		       "repo": self.repo_url, "community": COMMUNITY_URL, "nav_current": nav,
-		       "url": SITE_URL + (full[:-len("index.html")] if full.endswith("index.html") else full),
-		       "og_image": SITE_URL + "static/img/social.png?v=" + self.asset_version,
+		       "url": self.site_url + (full[:-len("index.html")] if full.endswith("index.html") else full),
+		       "og_image": self.site_url + "static/img/social.png?v=" + self.asset_version,
 		       "og_width": social.W * social.ZOOM, "og_height": social.H * social.ZOOM}
 		ctx["nav"] = self.nav(lang, ctx["home"], nav)
 		self.write(full, self.tpl.render("base", ctx, lang).replace("{{root}}", root).replace("{{home}}", root + prefix))
@@ -757,8 +763,11 @@ class Site:
 			   '<script type="module" src="{{root}}static/js/flasher/app.js?v=%s"></script>' % (strings, self.asset_version))
 		# the beta notice, opened once per browser session (static/js/flasher/beta.js)
 		beta = self.tpl.partial("beta_notice", {"repo": self.repo_url, "community": COMMUNITY_URL, "home": "{{home}}"}, lang)	# page() fills in home
-		self.page(lang, "flash/index.html", self.t(lang, "flash.title"), self.tpl.render("flash", {"beta": beta}, lang),
-			  "flash", scripts=scripts, nav="flash", footer=self.tpl.partial("flash_log", {"errors": self.errors_paragraph(lang)}, lang))
+		# without a build service nothing goes to the project's backend: the flash log's note gives way to one line
+		footer = (self.tpl.partial("flash_log", {"errors": self.errors_paragraph(lang)}, lang) if self.build_api
+			  else '<p class="wrap flash-log small">%s</p>%s' % (html.escape(self.t(lang, "flash.log.none")), self.errors_paragraph(lang)))
+		self.page(lang, "flash/index.html", self.t(lang, "flash.title"),
+			  self.tpl.render("flash", {"beta": beta, "api": self.build_api}, lang), "flash", scripts=scripts, nav="flash", footer=footer)
 
 	def tools_page(self, lang):
 		strings = json.dumps(self.i18n.subset(lang, ("tools.", "flash.convert.")),
