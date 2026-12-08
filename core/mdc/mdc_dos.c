@@ -46,6 +46,7 @@ static uint32_t ms_blocks(uint16_t ms)
 
 void mdc_dos_set_params(mdc_dos_t *d, const mdc_dos_params_t *p)
 {
+	uint8_t old_blocks = d->p.trig_blocks;
 	d->p = *p;
 	if (d->p.trig_blocks < 1u) {
 		d->p.trig_blocks = 1u;
@@ -55,8 +56,10 @@ void mdc_dos_set_params(mdc_dos_t *d, const mdc_dos_params_t *p)
 	if (d->p.lockout_count > sizeof d->false_at / sizeof d->false_at[0]) {
 		d->p.lockout_count = sizeof d->false_at / sizeof d->false_at[0];
 	}
-	if (d->win_n > d->p.trig_blocks) {
-		d->win_n = 0;	// the run restarts at the new length
+	if (d->p.trig_blocks != old_blocks) {
+		// the run restarts at the new length: a write position past it would leave a stale block in the window
+		d->win_n = 0;
+		d->win_pos = 0;
 	}
 }
 
