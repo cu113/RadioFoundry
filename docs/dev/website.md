@@ -73,6 +73,27 @@ a new deployment in one step, so a deployment has no downtime.
 | 404 | Pages serves the build's `404.html` for a missing page |
 | Roll back | The project's Deployments list: Rollback on an earlier production deployment |
 
+## A fork's site
+
+A fork can publish its own site with its own firmware on GitHub Pages: `.github/workflows/pages.yml`, which runs only in
+a fork, on each push to `main` or by hand.
+
+| Step | Does |
+|---|---|
+| Firmware | `tools/release_build.sh` per toolchain, as a release does, versioned `dev-<commit>` |
+| Site | `site/build.py --strict --firmware <those images> --build-api "" --site-url https://<owner>.github.io/<repo>/ --repo-url <the fork>` |
+| Deploy | `actions/deploy-pages` to the `github-pages` environment |
+
+`--build-api ""` builds a site without the build service. Its flasher sends nothing to the project's backend (no flash
+log, no custom builds, no samples, no problem reports to the backend; version links are ignored), and every install or
+update takes the site's own image for the radio and its build options. The build step shows that image instead of the
+feature choice, and keeps building your own. Backup, restore and the other tasks are unchanged. The flasher's privacy
+note becomes one line saying nothing is sent.
+
+Set it up once: Settings > Pages > Build and deployment > Source: GitHub Actions. That creates the `github-pages`
+environment, which deploys the default branch only. Pages serves no Cloudflare functions, so the Satellite TLE Update
+page's proxy and the editor's RadioID lookup don't work on a fork's site.
+
 ## Sources
 
 Nothing on the site is copied by hand. Each page reads its source at build time:
