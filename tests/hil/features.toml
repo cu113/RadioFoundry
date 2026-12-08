@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 The RadioFoundry Authors
+# Copyright (c) 2026 cu113
 #
 # The feature checklist (tests/hil/README.md, "Bring-up mode"): one table per feature, never a column per radio. The
 # tests say which feature they check (@pytest.mark.feature("<id>")), so this file lists no tests. A radio's state for
@@ -324,6 +325,11 @@ spec = "docs/spec/aprs.md"
 [feature.aprs_igate]
 switch = "APRS_IGATE"
 spec = "docs/spec/aprs.md"
+
+[feature.mdc_dos]
+switch = "MDC_DOS"
+spec = "docs/spec/mdc1200-dos.md"
+planned_tests = ["tests/hil/test_mdc_dos.py::test_burst_mutes"]
 
 [feature.gps_sky]
 switch = "GPS_SKY"

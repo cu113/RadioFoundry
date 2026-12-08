@@ -43,3 +43,4 @@ BOARD_UNSUPPORTED += FAULT_TRACE	# needs a host UART: the host port is USB, and 
 #
 # board.toml's "chinese" ci extra builds exactly that. The web flasher offers Chinese to a browser that asks for it
 # (docs/user/02-installing.md); the build fits without dropping Spanish (docs/user/23-radios.md)
+BOARD_NOT_WRITTEN += MDC_DOS	# the detector reads board.afsk's receive path at 8 kHz; APRS receive here takes the PCM stream

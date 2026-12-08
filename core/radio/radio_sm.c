@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 cu113
 // The radio core's state machine: channel / zone / VFO selection, software squelch, PTT checks and the TX timer,
 // and the everyday features around them (docs/spec/radio-features.md): scan, busy channel lockout, roger beep and
 // 1750 Hz burst, VOX, beeps, the battery monitor and receiver battery saving.
@@ -88,6 +89,9 @@ static void cw_cancel(radio_sm_t *sm);
 #include "radio/radio_bands.h"	// the listen bands, never DMR
 #if CONFIG_APRS_AFSK
 #include "aprs/afsk.h"			// AFSK_BAUD, the tones
+#endif
+#if CONFIG_MDC_DOS
+#include "mdc/mdc_dos_rx.h"		// MDC1200 data operated squelch (docs/spec/mdc1200-dos.md)
 #endif
 #if CONFIG_POSITION
 #include "position/position.h"		// our position for DMR GPS Info and LRRP (docs/spec/position.md)
@@ -872,6 +876,16 @@ static void outputs(radio_sm_t *sm)
 		spk = false;
 	}
 #endif
+#if CONFIG_MDC_DOS
+	// MDC1200 data operated squelch: silent during a burst, after its first few milliseconds. Monitor still plays it.
+	// audio(false) is the mute: on a board whose receive copy rides the APRS listen route, the copy goes on with the
+	// speaker path closed (the detector keeps hearing the burst to its end)
+	mdc_dos_rx_squelch(open);
+	if (spk && !sm->view.monitor && mdc_dos_rx_muted()) {
+		spk = false;
+		muted = true;
+	}
+#endif
 	(void)muted;	// read only by APRS receive and dual watch
 	if (sm->audio_out != (int8_t)spk) {
 		sm->audio_out = (int8_t)spk;
@@ -1027,6 +1041,12 @@ static void tune(radio_sm_t *sm, uint32_t now_ms)
 	// the next tune: the channel was left with no engine, and PTT refused ("NO TX") until a retune or power cycle
 	if (aprs_rx_listening() && !(sm->view.ch.mode == RADIO_MODE_FM && sm->view.ch.rx_hz == aprs_rx_freq())) {
 		aprs_rx_release();
+	}
+#endif
+#if CONFIG_MDC_DOS
+	// Out of FM, or onto the APRS frequency: the detector lets go of the receive path for the same reason, and for APRS
+	if (mdc_dos_rx_running() && !(sm->view.ch.mode == RADIO_MODE_FM && sm->view.ch.rx_hz != aprs_rx_freq())) {
+		mdc_dos_rx_release();
 	}
 #endif
 	if (radio_listen_band(sm->view.ch.rx_hz)) {
@@ -6184,6 +6204,28 @@ static inline void aprs_rf_abort(radio_sm_t *sm, uint32_t now_ms) { (void)sm; (v
 
 #if CONFIG_APRS
 // Every poll, before anything else: the engine, the "after PTT" trigger, a transmission to start
+#if CONFIG_MDC_DOS
+// MDC1200 data operated squelch (docs/spec/mdc1200-dos.md 4): on while receiving FM on the selected channel. Not on
+// the APRS frequency, whose receive path is APRS's, nor while scanning (every hop would route the receiver and back)
+static void mdc_dos_poll(radio_sm_t *sm, uint32_t now_ms)
+{
+	bool want = sm->view.ch.mode == RADIO_MODE_FM && !sm->hotspot && !parked(&sm->view.ch) &&
+		    sm->view.state != RS_TX && sm->view.ch.rx_hz != 0u && sm->view.ch.rx_hz != aprs_rx_freq() &&
+		    !aprs_rx_listening();
+#if CONFIG_APRS_AFSK
+	want = want && sm->aprs_phase == APRS_RF_OFF;
+#endif
+#if CONFIG_SCAN
+	want = want && !scan_on(&sm->scan);
+#endif
+	bool was = mdc_dos_rx_muted();
+	mdc_dos_rx_service(want, now_ms);
+	if (mdc_dos_rx_muted() != was) {
+		outputs(sm);	// the speaker follows at once, not at the next state change
+	}
+}
+#endif
+
 static void aprs_poll(radio_sm_t *sm, uint32_t now_ms)
 {
 	bool tx_now = sm->view.state == RS_TX && !sm->tx_no_ptt;
@@ -10016,6 +10058,9 @@ void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
 #endif
 #if CONFIG_NET_USRP
 	host_audio_watch(sm, now_ms);
+#endif
+#if CONFIG_MDC_DOS
+	mdc_dos_poll(sm, now_ms);	// before APRS: it lets go of the receive path when APRS wants it
 #endif
 #if CONFIG_APRS
 	aprs_poll(sm, now_ms);	// before battery saving: beacons are due while the receiver sleeps too
