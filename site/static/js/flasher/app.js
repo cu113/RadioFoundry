@@ -1468,9 +1468,11 @@ async function requestBuild(redraw) {
 }
 
 // The site's own image for this radio and its build options, on a site without the build service: what the site was
-// built with (releases.json), whatever the selection, which the build step says it can't change (prebuiltNotice)
+// built with (releases.json), whatever the selection, which the build step says it can't change (prebuiltNotice).
+// The default image's manifest names no option (tools/release.py): it has each option's first value
+const optionIn = (built, name) => built?.[name] ?? buildOptions().find((o) => o.name === name)?.values[0]?.id;
 const prebuiltFor = () => S.data.releases.filter((x) => x.board === S.radio.id
-	&& Object.entries(S.buildOptions || {}).every(([k, v]) => (x.build_options || {})[k] === v)).at(-1) || null;
+	&& Object.entries(S.buildOptions || {}).every(([k, v]) => optionIn(x.build_options, k) === v)).at(-1) || null;
 
 async function prebuiltBuild(redraw) {
 	const sel = S.selection, key = selectionKey(sel);
@@ -1483,7 +1485,7 @@ async function prebuiltBuild(redraw) {
 			fetch(`${ROOT}${rel.image}`).then((r) => r.arrayBuffer()).then((x) => new Uint8Array(x))]);
 		await verify(m, img, fb(), S.board.id);
 		for (const [name, value] of Object.entries(S.buildOptions || {}))
-			if (m.build_options?.[name] !== value) throw new Error(t("flash.build.wrong_options", { name, value }));
+			if (optionIn(m.build_options, name) !== value) throw new Error(t("flash.build.wrong_options", { name, value }));
 		S.firmware = { manifest: m, image: img, source: t("flash.build.prebuilt_source", { version: m.version }), origin: "release",
 			variant: m.variant || "full", selection: key };
 		S.build = null;
