@@ -149,16 +149,21 @@ const initialState = () => ({
 });
 const S = initialState();
 
-// Custom builds and the flash log
-const API = "https://api.radiofoundry.org/v1/";
+// Custom builds and the flash log: the page's data-api (site/build.py --build-api). Empty on a site built without the
+// service (a fork's): then null, nothing is sent and every install takes the site's own image (prebuiltBuild)
+const API = (() => {
+	const a = globalThis.document?.getElementById("flasher")?.dataset.api;
+	return a === undefined ? "https://api.radiofoundry.org/v1/" : a || null;
+})();
 // minimal non-invasive reporting for helping the RadioFoundry project track programming failures; opt out with
 // ?reporting=0
-const FLASH_LOG = new URLSearchParams(location.search).get("reporting") !== "0";
+const FLASH_LOG = !!API && new URLSearchParams(location.search).get("reporting") !== "0";
 
 // A version link (/flash/?version=<tag, full commit hash or branch name>) builds that version instead of the latest release. The tab keeps
 // it for the session, so a reload or a visit to another page doesn't lose it; ?version= (empty) or the banner drops it.
 const VERSION_STORE = "rfoundry-flash-version";
 let VERSION_REF = (() => {
+	if (!API) return null;	// a version is built by the service
 	const q = new URLSearchParams(location.search).get("version");
 	const ref = q && /^[0-9A-Fa-f]+$/.test(q) ? q.toLowerCase() : q;
 	try {
@@ -221,7 +226,7 @@ async function api(method, path, body) {
 // where it came from). problem (explain.js): what went wrong; for a fault in the page its message goes with the user's
 // note. Not offered in a simulation
 function analysisOffer(cand, boardId, problem = null) {
-	if (!cand || S.sim) return null;
+	if (!cand || S.sim || !API) return null;
 	const internal = problem?.problem === "internal";
 	const dump = cand.reason === "progmem-dump";
 	const status = h("p", { class: "small" });
@@ -1081,7 +1086,7 @@ async function connectForUpdate(status) {
 // or when the service doesn't answer in time: the update then goes by off= alone
 async function buildRecord(p, r) {
 	const v = p.version || {};
-	if (S.sim || v.preset !== "custom" || v.off === undefined || !p.git) return null;
+	if (S.sim || !API || v.preset !== "custom" || v.off === undefined || !p.git) return null;
 	const q = new URLSearchParams({ board: r.id, git: p.git, off: v.off,
 		options: Object.entries(S.buildOptions || {}).map(([k, x]) => `${k}=${x}`).sort().join(",") });
 	try {
@@ -1491,14 +1496,15 @@ function buildView() {
 					: t("flash.build.custom_start")));
 		const busy = building && !S.build.error;
 		const missing = buildOptions().find((o) => !S.buildOptions?.[o.name]) || (gate?.need() ? { title: gate.need() } : null);
-		forward(button(busy ? [spinner(), t("flash.nav.building")] : t(missing ? "flash.nav.choose" : S.firmware || S.sim ? `flash.nav.to_${stepsFor()[S.step + 1]}`
-			: VERSION_REF ? "flash.nav.build_version" : "flash.nav.build", { what: missing?.title.toLowerCase(), ref: VERSION_REF && versionShort() }), go, { primary: true, disabled: busy || !!missing || !!gate?.refused() }), summary);
+		forward(button(busy ? [spinner(), t("flash.nav.building")] : t(missing ? "flash.nav.choose" : S.firmware || S.sim || !API ? `flash.nav.to_${stepsFor()[S.step + 1]}`
+			: VERSION_REF ? "flash.nav.build_version" : "flash.nav.build", { what: missing?.title.toLowerCase(), ref: VERSION_REF && versionShort() }), go, { primary: true, disabled: busy || !!missing || !!gate?.refused() }), API ? summary : null);
 		// every image, prebuilt choice or not, comes from the build service (or is the user's own)
 		// the image's state, then building it yourself: one line and a fold under the features, not a card of its own
 		const image = h("div", { class: "build-image" },
 			S.firmware ? imageReady()
 				: building && S.build.error ? buildErrorNotice(S.build.error)
 				: building ? h("p", { class: "muted", role: "status" }, spinner(), S.build.text)
+				: !API && !S.sim ? null
 				: h("p", { class: "small muted" }, t(S.sim ? "flash.sim.image" : VERSION_REF ? "flash.build.version_on_request" : "flash.build.on_request", { ref: versionShort() })),
 			h("details", { class: "small" }, h("summary", {}, t("flash.build.self_title")),
 				h("p", {}, t("flash.build.self_text")), h("pre", {}, h("code", {}, sel.makeCommand(S.buildOptions))),
@@ -1511,12 +1517,12 @@ function buildView() {
 				S.radio.status !== "supported" ? notice(t(S.radio.backup?.stock === "none" ? "flash.build.untested_keep_file" : "flash.build.untested", { name: S.radio.name }), "bad") : null,
 				gate?.view(),
 				...options,
-				h("p", {}, t("flash.build.lead")),
-				h("div", { class: "choice-grid", role: "radiogroup" }, cards),
-				packNotice(),
-				startChoice(),
-				h("h3", {}, t("flash.build.features_title")),
-				h("div", { class: "feature-groups" }, groups),
+				...(API ? [h("p", {}, t("flash.build.lead")),
+					h("div", { class: "choice-grid", role: "radiogroup" }, cards),
+					packNotice(),
+					startChoice(),
+					h("h3", {}, t("flash.build.features_title")),
+					h("div", { class: "feature-groups" }, groups)] : [prebuiltNotice()]),
 				image));
 	};
 	draw();
@@ -1632,6 +1638,7 @@ async function buildImage({ board, flashBoard, ref, features, options, id }, sai
 // version (select.js secondSelection), kept with the radio's as S.firmware.second. A build too big for the radio is
 // asked for again without the language packs the radio doesn't start in; dropped: those packs, told with the image
 async function requestBuild(redraw, dropped = []) {
+	if (!API) return prebuiltBuild(redraw);
 	const sel = S.selection, key = selectionKey(sel);
 	const current = () => S.build?.selection === key && selectionKey(S.selection) === key;
 	S.build = { selection: key, text: t("flash.build.sending"), dropped };
@@ -1705,6 +1712,38 @@ function leftOutNotice(fw) {
 		h("p", {}, t("flash.build.left_out", { version: VERSION_REF ? versionShort() : String(fw.manifest.version).replace(/-custom-[^-]+$/, "") })),
 		h("ul", {}, names.map((n) => h("li", {}, S.selection?.byName[n]?.title || n))));
 }
+
+// The site's own image for this radio and its build options, on a site without the build service: what the site was
+// built with (releases.json), whatever the selection, which the build step says it can't change (prebuiltNotice)
+const prebuiltFor = () => S.data.releases.filter((x) => x.board === S.radio.id
+	&& Object.entries(S.buildOptions || {}).every(([k, v]) => (x.build_options || {})[k] === v)).at(-1) || null;
+
+async function prebuiltBuild(redraw) {
+	const sel = S.selection, key = selectionKey(sel);
+	S.build = { selection: key, text: t("flash.build.prebuilt_loading") };
+	redraw();
+	try {
+		const rel = prebuiltFor();
+		if (!rel) throw new Error(t("flash.build.prebuilt_none", { name: S.radio.name }));
+		const [m, img] = await Promise.all([fetch(`${ROOT}${rel.manifest}`).then((r) => r.json()),
+			fetch(`${ROOT}${rel.image}`).then((r) => r.arrayBuffer()).then((x) => new Uint8Array(x))]);
+		await verify(m, img, fb(), S.board.id);
+		for (const [name, value] of Object.entries(S.buildOptions || {}))
+			if (m.build_options?.[name] !== value) throw new Error(t("flash.build.wrong_options", { name, value }));
+		S.firmware = { manifest: m, image: img, source: t("flash.build.prebuilt_source", { version: m.version }), origin: "release",
+			variant: m.variant || "full", selection: key };
+		S.build = null;
+	} catch (e) {
+		if (S.build?.selection === key) S.build.error = { text: t("flash.build.unavailable", { error: errorText(e) }), rec: diag.currentError() };
+	}
+	redraw();
+}
+
+// On a site without the build service the feature choice gives way to this: the one image, and building your own
+const prebuiltNotice = () => {
+	const rel = prebuiltFor();
+	return notice(rel ? t("flash.build.prebuilt_only", { version: rel.version }) : t("flash.build.prebuilt_none", { name: S.radio.name }), rel ? "info" : "bad");
+};
 
 // What to do about a build too big for the radio: turn things off, and a Radio language picked into the build is one
 function fitText(fit) {
@@ -3722,7 +3761,7 @@ function kitView(api) {
 
 async function main() {
 	showBetaNotice();	// before the data loads: the first thing a visitor reads, once per session
-	initReporting({ tool: "flasher", context: reportContext, attachments: reportAttachments, backend: { api: API, meta: reportMeta, practice: () => !!S.sim || SIM_HASH.test(location.hash) } });
+	initReporting({ tool: "flasher", context: reportContext, attachments: reportAttachments, backend: API && { api: API, meta: reportMeta, practice: () => !!S.sim || SIM_HASH.test(location.hash) } });
 	if (!FLASH_LOG) document.getElementById("flash-log-off")?.replaceWith(t("flash.log.is_off"));
 	// the privacy contact is put together here, so address scrapers don't find it in the page or the repository
 	const mail = ["tseuqer-ycavirp-rdo", "moc.relwofrecneps"].map((x) => [...x].reverse().join("")).join("@");
