@@ -23,6 +23,10 @@
 #include "fuzz.h"
 #include "ui/ui_svc_aprs.h"
 #include "ui/ui_svc.h"
+#if CONFIG_MDC_DOS
+#include "mdc/mdc_dos_rx.h"
+#include "mdc_gen.h"
+#endif
 
 static int failures;
 static int checks;
@@ -42,6 +46,7 @@ static struct {
 	bool keyed;
 	uint16_t tone_hz;	// the TX tone in force (0 = the microphone)
 	uint8_t noise_on_aprs;	// noise reading on 144.390 (low = a carrier)
+	uint8_t noise_on_ch;	// ... and anywhere else
 	// AFSK
 	uint8_t tones[600];
 	uint16_t nbits;
@@ -101,7 +106,7 @@ static void r_tx_off(void)
 }
 static void r_status(radio_status_t *st)
 {
-	st->noise = hw.rx_hz == APRS_HZ ? hw.noise_on_aprs : 120;
+	st->noise = hw.rx_hz == APRS_HZ ? hw.noise_on_aprs : hw.noise_on_ch;
 	st->rssi_dbm = st->noise < 64 ? -80 : -120;	// a signal reads above the floor (a voice peak's noise doesn't drop it)
 	st->carrier = false;
 	st->tone_ok = true;
@@ -420,7 +425,11 @@ static void reset(void)
 	memset(&other_rx, 0, sizeof(other_rx));
 #endif
 	hw.noise_on_aprs = 120;
+	hw.noise_on_ch = 120;
 	nframes = 0;
+#if CONFIG_MDC_DOS
+	mdc_dos_rx_enable(false);	// the APRS tests count the receive path's starts: test_mdc_dos turns it on
+#endif
 	memset(frames, 0, sizeof(frames));
 	now = 1000;
 	memset(&chan, 0, sizeof(chan));
@@ -2460,6 +2469,71 @@ static void test_rx_board_only(void)
 	CHECK(!aprs_rx_listening() && brx.starts == 0 && rs.start_fails >= fails + 2u && rs.start_fails <= fails + 4u);
 	fake_afsk = saved;
 }
+
+#if CONFIG_MDC_DOS
+// MDC1200 data operated squelch through the radio core (docs/spec/mdc1200-dos.md 4): on an FM channel that isn't the
+// APRS frequency the detector takes the board's receive path, and a burst under an open squelch closes the speaker
+// path for its length (a short chirp first), then opens it again. Off, nothing mutes and the path is let go
+static void test_mdc_dos(void)
+{
+	hal_afsk_t saved = fake_afsk;
+	fake_afsk = (hal_afsk_t){ .rx_rate_hz = 8000, .rx_start = b_rx_start, .rx_read = b_rx_read, .rx_stop = b_rx_stop };
+	memset(&brx, 0, sizeof(brx));
+	reset();
+	mdc_dos_rx_enable(true);
+	settings_init();
+	radio_sm_init(&sm, now);
+	configure(60, false);
+	hw.noise_on_ch = 30;	// a carrier on the channel: the squelch opens
+	static float f[16000];
+	static int16_t audio[16000];
+	memset(f, 0, sizeof(f));
+	unsigned seed = 7;
+	mdc_gen_t b = { 0.3, 0.0, 0.0, 1 };
+	int len = mdc_gen_burst(&f[4000], 16000 - 4000, &b, &seed);	// at 0.5 s
+	for (int i = 0; i < 16000; i++) {
+		audio[i] = (int16_t)(f[i] * 32767.0f);
+	}
+	run(200);
+	CHECK(mdc_dos_rx_running() && brx.starts == 1);
+	brx.s = audio;
+	brx.n = 0;
+	brx.pos = 0;
+	// The audio arrives as it would on the air: 25 ms (200 samples) more for each poll
+	int first_off = -1, last_off = -1, ons_after = 0;
+	bool was_on = true;
+	for (int t = 0; t < 80; t++) {
+		brx.n += 200;
+		run(RADIO_POLL_MS);
+		if (!spk_on) {
+			if (first_off < 0) {
+				first_off = (int)brx.pos;
+			}
+			last_off = (int)brx.pos;
+		} else if (!was_on && first_off >= 0) {
+			ons_after++;
+		}
+		was_on = spk_on;
+	}
+	// The mute lands within a poll of the 15 ms trigger (the radio task reads 25 ms at a time here), and lifts after
+	// the burst's end plus the hang, once
+	printf("# MDC DOS through the radio core: muted from sample %d to %d, the burst %d to %d\n", first_off, last_off,
+	       4000, 4000 + len);
+	CHECK(first_off >= 4000 && first_off <= 4000 + 120 + 2 * 200);
+	CHECK(last_off >= 4000 + len && last_off <= 4000 + len + 320 + 2 * 200);
+	CHECK(ons_after == 1 && spk_on);
+	mdc_dos_rx_stats_t st;
+	mdc_dos_rx_stats(&st);
+	CHECK(st.det.triggers == 1 && st.det.falses == 0);
+	// Off: the path goes, the same burst plays
+	mdc_dos_rx_enable(false);
+	run(100);
+	CHECK(!mdc_dos_rx_running() && brx.stops == 1);
+	fake_afsk = saved;
+	mdc_dos_rx_enable(false);
+}
+#endif
+
 #endif
 
 // ui_svc_aprs_msg_poll: fires UI_EV_APRS_MESSAGE on a new inbound message; does not re-fire for the same message;
@@ -2620,6 +2694,9 @@ int main(void)
 	test_mute();
 	test_aprs_squelch_hold();
 	test_rx_board_only();
+#if CONFIG_MDC_DOS
+	test_mdc_dos();
+#endif
 	test_station_lookup();
 	test_station_range();
 #endif

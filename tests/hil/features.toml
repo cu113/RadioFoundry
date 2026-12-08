@@ -337,6 +337,11 @@ spec = "docs/spec/aprs.md"
 switch = "APRS_IGATE"
 spec = "docs/spec/aprs.md"
 
+[feature.mdc_dos]
+switch = "MDC_DOS"
+spec = "docs/spec/mdc1200-dos.md"
+planned_tests = ["tests/hil/test_mdc_dos.py::test_burst_mutes"]
+
 [feature.gps_sky]
 switch = "GPS_SKY"
 hardware = "a GPS receiver"
