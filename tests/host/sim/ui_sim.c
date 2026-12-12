@@ -2803,6 +2803,9 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
 	ui_svc_setting_set(UI_SET_MIC_AGC, 0);
 	ui_svc_setting_set(UI_SET_UPDOWN_HOME, 0);
 	ui_svc_setting_set(UI_SET_VFO_STEP, 0);
+	ui_svc_setting_set(UI_SET_MDC_HANG_MS, RADIO_MDC_HANG_MS);
+	ui_svc_setting_set(UI_SET_MDC_CAP_MS, RADIO_MDC_CAP_MS);
+	ui_svc_setting_set(UI_SET_MDC_SENS, RADIO_MDC_SENS_NORMAL);
 	sim_step = 0;
 	for (uint8_t k = UI_SET_KEY_FIRST; k <= UI_SET_KEY_LAST; k++)
 		ui_svc_setting_set(k, 0);	// the side keys as the board has them

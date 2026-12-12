@@ -47,7 +47,7 @@ static bool same_channel(const channel_t *a, const channel_t *b)
 	       a->rx_only == b->rx_only && a->color_code == b->color_code && a->timeslot == b->timeslot &&
 	       a->contact == b->contact && a->listen_list == b->listen_list && a->dmr_id == b->dmr_id && a->dmo == b->dmo &&
 	       a->vox == b->vox && a->scan_skip == b->scan_skip && a->no_beep == b->no_beep && a->no_eco == b->no_eco &&
-	       a->tone_burst == b->tone_burst;
+	       a->tone_burst == b->tone_burst && a->mdc_dos == b->mdc_dos;
 }
 
 static channel_t make(const char *name, uint32_t rx, uint32_t tx)
@@ -169,6 +169,22 @@ static void test_encode(void)
 	CHECK(r[0x2A] == 0xAF && codeplug_openfw_decode(r, &d) && d.accept_bad_crc && !d.tone_burst);
 	r[0x2A] = 0x30;
 	CHECK(codeplug_openfw_decode(r, &d) && !d.accept_bad_crc);
+	// MDC1200 mute is flag3 (0x32) bits 1-0 = 2 (open-firmware-cps.md 7.3.3): a 0xFF fill and a 0x00 record both
+	// read as off; set and cleared alone, the vendor bits 7-2 kept; a record that doesn't change keeps its byte
+	r[0x32] = 0xFF;
+	CHECK(codeplug_openfw_decode(r, &d) && !d.mdc_dos);
+	codeplug_openfw_encode(&d, r);
+	CHECK(r[0x32] == 0xFF);
+	r[0x32] = 0x00;
+	CHECK(codeplug_openfw_decode(r, &d) && !d.mdc_dos);
+	r[0x32] = 0xE1;
+	CHECK(codeplug_openfw_decode(r, &d) && !d.mdc_dos);
+	d.mdc_dos = true;
+	codeplug_openfw_encode(&d, r);
+	CHECK(r[0x32] == 0xE2 && codeplug_openfw_decode(r, &d) && d.mdc_dos);
+	d.mdc_dos = false;
+	codeplug_openfw_encode(&d, r);
+	CHECK(r[0x32] == 0xE0 && codeplug_openfw_decode(r, &d) && !d.mdc_dos);
 }
 
 static void test_materialize(void)

@@ -135,7 +135,25 @@ typedef struct {
 	uint8_t sfr_cwid;	// our SFR repeater's CW ID interval: 0 off, 1 5 min, 2 10, 3 15, 4 30 (CONFIG_SFR_CWID)
 	// Broadcast FM (CONFIG_BCAST_FM)
 	uint8_t bcast_step;	// the VFO's automatic step there: RADIO_BCAST_STEP_200_ODD or RADIO_BCAST_STEP_100
+	// MDC1200 mute (CONFIG_MDC_DOS; docs/spec/mdc1200-dos.md 5). Which channels mute is the channel's flag
+	uint16_t mdc_hang_ms;	// the mute holds this long after a burst ends (0 .. RADIO_MDC_HANG_MAX_MS, steps of 10)
+	uint16_t mdc_cap_ms;	// nothing mutes longer (RADIO_MDC_CAP_MIN_MS .. RADIO_MDC_CAP_MAX_MS, steps of 100)
+	uint8_t mdc_sens;	// radio_mdc_sens_t: how much of a burst it takes to mute
 } radio_settings_t;
+
+// radio_settings_t.mdc_*: the defaults and the limits (mdc_dos_params_default's hang and cap)
+#define RADIO_MDC_HANG_MS	40u
+#define RADIO_MDC_HANG_MAX_MS	200u
+#define RADIO_MDC_CAP_MS	600u
+#define RADIO_MDC_CAP_MIN_MS	200u
+#define RADIO_MDC_CAP_MAX_MS	2000u
+// radio_settings_t.mdc_sens: the detector's presets (mdc_dos_params_preset, mdc_dos.h)
+typedef enum {
+	RADIO_MDC_SENS_NORMAL = 0,	// a 15 ms run mutes
+	RADIO_MDC_SENS_FAST,		// 10 ms: a shorter chirp, more false mutes on voice and noise
+	RADIO_MDC_SENS_STRICT,		// 20 ms and more zero crossings that fit MSK: fewer false mutes, a longer chirp
+	RADIO_MDC_SENS_COUNT
+} radio_mdc_sens_t;
 
 // radio_settings_t.bcast_step: 200 kHz between the odd tenths (88.1, 88.3 MHz: the broadcast channels of the
 // Americas), or every 100 kHz. Either way a frequency typed in may be any 100 kHz point

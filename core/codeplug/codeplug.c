@@ -66,6 +66,11 @@ static uint32_t fl_base = DEFAULT_FLASH_BASE;
 #define CH_CONTACT	0x2Eu
 #define CH_FLAG1	0x30u	// bits 0-1 talker alias on TS1, 2-3 on TS2: 0 off, 1 APRS, 2 text, 3 both
 #define CH_FLAG2	0x31u
+#define CH_FLAG3	0x32u	// bits 7-5 STE (vendor); bits 1-0: 2 = MDC1200 mute (ours, open-firmware-cps.md 7.3.3)
+// MDC1200 mute: a pattern, not one bit, so the 0xFF a writer fills unknown bytes with and the 0x00 of a fresh record
+// read as off. Written only when it changes, so a vendor's use of bits 1-0 survives a save that doesn't turn it on
+#define FLAG3_MDC_MASK	0x03u
+#define FLAG3_MDC_ON	0x02u
 #define CH_FLAG4	0x33u
 #define FLAG2_TS2	0x40u
 #define FLAG4_VOX	0x40u
@@ -715,6 +720,7 @@ bool codeplug_openfw_decode(const uint8_t *r, channel_t *out)
 	out->roam = (r[CH_LFLAG1] & LFLAG1_ROAM) != 0;
 	out->tone_burst = r[CH_SFR_B] != 0xFFu && (r[CH_SFR_B] & SFRB_TONE_BURST) != 0;	// 0xFF: a writer that fills unknown bytes
 	out->accept_bad_crc = (r[CH_SFR_B] & SFRB_BAD_CRC_MASK) == SFRB_BAD_CRC_ON;
+	out->mdc_dos = (r[CH_FLAG3] & FLAG3_MDC_MASK) == FLAG3_MDC_ON;
 	if (r[CH_LFLAG1] & LFLAG1_SFR) {
 		out->sfr_flag1 = LFLAG1_SFR;
 		out->sfr_a = r[CH_SFR_A];
@@ -764,6 +770,10 @@ void codeplug_openfw_encode(const channel_t *ch, uint8_t *r)
 	// byte is never 0xFF, which reads as "not set"
 	r[CH_SFR_B] = (uint8_t)((r[CH_SFR_B] & ~(SFRB_TONE_BURST | SFRB_BAD_CRC_MASK)) |
 				(ch->tone_burst ? SFRB_TONE_BURST : 0) | (ch->accept_bad_crc ? SFRB_BAD_CRC_ON : 0));
+	bool mdc_was = (r[CH_FLAG3] & FLAG3_MDC_MASK) == FLAG3_MDC_ON;
+	if (ch->mdc_dos != mdc_was) {
+		r[CH_FLAG3] = (uint8_t)((r[CH_FLAG3] & ~FLAG3_MDC_MASK) | (ch->mdc_dos ? FLAG3_MDC_ON : 0u));
+	}
 	uint32_t tot = (ch->tot_s + 14u) / 15u;
 	r[CH_TOT] = (uint8_t)(tot > 255u ? 255u : tot);
 	// Each timeslot's talker alias field: its text bit and its position (APRS) bit
