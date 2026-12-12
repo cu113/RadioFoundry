@@ -2638,6 +2638,11 @@ msgid "Tone burst"
 msgstr "Tonalité d'appel"
 
 #: core/ui/ui_menus.c
+msgctxt "CHAN_LABEL_MDC_MUTE"
+msgid "MDC mute"
+msgstr "Sourdine MDC"
+
+#: core/ui/ui_menus.c
 msgctxt "CHAN_AES_KEY"
 msgid "AES key"
 msgstr "Clé AES"

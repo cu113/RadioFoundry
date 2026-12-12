@@ -1113,7 +1113,8 @@ static void tune(radio_sm_t *sm, uint32_t now_ms)
 #endif
 #if CONFIG_MDC_DOS
 	// Out of FM, or onto the APRS frequency: the detector lets go of the receive path for the same reason, and for APRS
-	if (mdc_dos_rx_running() && !(sm->view.ch.mode == RADIO_MODE_FM && sm->view.ch.rx_hz != aprs_rx_freq())) {
+	if (mdc_dos_rx_running() &&
+	    !(sm->view.ch.mdc_dos && sm->view.ch.mode == RADIO_MODE_FM && sm->view.ch.rx_hz != aprs_rx_freq())) {
 		mdc_dos_rx_release();
 	}
 #endif
@@ -6594,11 +6595,12 @@ static inline void aprs_rf_abort(radio_sm_t *sm, uint32_t now_ms) { (void)sm; (v
 #if CONFIG_APRS
 // Every poll, before anything else: the engine, the "after PTT" trigger, a transmission to start
 #if CONFIG_MDC_DOS
-// MDC1200 data operated squelch (docs/spec/mdc1200-dos.md 4): on while receiving FM on the selected channel. Not on
-// the APRS frequency, whose receive path is APRS's, nor while scanning (every hop would route the receiver and back)
+// MDC1200 data operated squelch (docs/spec/mdc1200-dos.md 4): on while receiving FM on a selected channel with its MDC
+// mute on (channel_t.mdc_dos). Not on the APRS frequency, whose receive path is APRS's, nor while scanning (every hop
+// would route the receiver and back)
 static void mdc_dos_poll(radio_sm_t *sm, uint32_t now_ms)
 {
-	bool want = sm->view.ch.mode == RADIO_MODE_FM && !sm->hotspot && !parked(&sm->view.ch) &&
+	bool want = sm->view.ch.mdc_dos && sm->view.ch.mode == RADIO_MODE_FM && !sm->hotspot && !parked(&sm->view.ch) &&
 		    sm->view.state != RS_TX && sm->view.ch.rx_hz != 0u && sm->view.ch.rx_hz != aprs_rx_freq() &&
 		    !aprs_rx_listening();
 #if CONFIG_APRS_AFSK

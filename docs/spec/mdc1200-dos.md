@@ -95,7 +95,7 @@ The detector reads the board's FM receive audio through `board.afsk`'s receive p
 receive uses. It needs `rx_rate_hz` 8000. A board whose path routes its speaker through the same chip that copies the
 audio (the APRS listen route) keeps the copy running while `audio(false)` closes the speaker. That call is the mute.
 
-The radio core runs it while the radio receives FM on the selected channel, not transmitting, not a hotspot, not
+The radio core runs it while the radio receives FM on the selected channel with MDC mute on (section 5), not transmitting, not a hotspot, not
 scanning, and not on the APRS receive frequency. APRS keeps the path there. It lets go of the path before a tune out
 of FM or onto the APRS frequency, as APRS does. Monitor plays a burst. Dual watch's second receiver doesn't take the
 speaker during a mute.
@@ -104,12 +104,22 @@ The radio task reads the audio once a poll (25 ms), and the board hands it over 
 trigger's 15 to 25 ms plus up to one poll plus the board's block latency. A detector woken by each block would remove
 the poll's share.
 
-`mdc_dos_rx_enable(false)` turns it off at run time. Version 1 has no setting or menu entry, so it is on in every
-build with the switch.
+`mdc_dos_rx_enable(false)` turns it off at run time (the tests). A channel without MDC mute never takes the path.
 
-## 5. Not in version 1
+## 5. Settings
 
-- A per-channel flag, a setting and a menu entry.
+**Per channel.** `channel_t.mdc_dos`, off by default. Stored in the channel record's flag 3 (offset 0x32) bits 1-0:
+2 = on, any other value off, so a record filled with 0xFF or 0x00 reads as off ([open-firmware-cps.md](open-firmware-cps.md)
+7.3.3). The firmware and the web Codeplug Editor write the bits only when the setting changes, so the vendor's bits 7-2
+stay as read. Edited in the channel menu ("MDC mute", FM channels, not on a listen-only band), the web Codeplug Editor
+(the "MDC1200 Mute" box), and CSV (the "MDC Mute" column). qdmr has no such field: an export notes the channels that
+lose it.
+
+The detector's trigger, hang (40 ms) and limit (600 ms) are fixed at `mdc_dos_params_default`. They have no user
+setting, so the feature adds no `settings_t` bytes and no menu rows beyond the channel's.
+
+## 6. Not yet
+
 - A sync word confirm. It needs an MDC1200 demodulator and lets a false trigger end within about 100 ms.
 - Decoding the caller's unit ID, encoding MDC1200 on transmit.
 - A wake per audio block, for a shorter chirp.

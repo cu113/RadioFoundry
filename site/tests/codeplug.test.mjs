@@ -38,7 +38,7 @@ function detail(m, ids = [], db = []) {
 			` power ${power} tot ${c.tot} rxtone ${tone(c.rxTone)} txtone ${tone(c.txTone)} cc ${c.colorCode} ts ${c.timeslot}` +
 			` contact ${refNumber(c.contact)} list ${refNumber(c.rxList)} id ${c.dmrId} dmo ${b(c.dmo)} rxonly ${b(c.rxOnly)}` +
 			` skip ${b(c.zoneSkip)} vox ${b(c.vox)} nobeep ${b(c.noBeep)} noeco ${b(c.noEco)} roam ${b(c.roam)}` +
-			` burst ${b(c.toneBurst)} alias ${alias}`);
+			` burst ${b(c.toneBurst)} mdc ${b(c.mdcDos)} alias ${alias}`);
 	}
 	m.zones.forEach((z, i) => {
 		const chs = z.channels.map(refNumber).filter((n) => used.has(n));
@@ -143,7 +143,7 @@ function rich() {
 	const chs = [
 		newChannel({ name: "Simplex", rxHz: 146520000, txHz: 146520000, bw: 25, rxTone: "100.0", txTone: "D023I", power: 9 }),
 		newChannel({ name: "Repeater", rxHz: 442100000, txHz: 447100000, txTone: "88.5", tot: 180, vox: true, zoneSkip: true,
-			toneBurst: true }),
+			toneBurst: true, mdcDos: true }),
 		newChannel({ name: "DMR TG91", rxHz: 438500000, txHz: 438500000, mode: "dmr", colorCode: 7, timeslot: 2,
 			contact: tg91, rxList: list, dmrId: 9991277, dmo: true, noBeep: true, noEco: true, aliasTs1: 2, aliasTs2: 3 }),
 		newChannel({ name: "RX only", rxHz: 162550000, txHz: 162550000, rxOnly: true, power: 1 }),
@@ -181,6 +181,28 @@ test("a channel's tone burst byte filled with 0xFF is not set, and is never writ
 	// a byte with other bits clear is as before
 	r[0x2A] = 0x40;
 	assert.equal(decodeChannel(r).toneBurst, true);
+});
+
+test("a channel's MDC1200 mute is bits 1-0 of byte 0x32 = 2; 0xFF and 0x00 read as off, the vendor bits kept", () => {
+	// open-firmware-cps.md 7.3.3: bits 7-2 are the vendor's (STE); a record that doesn't change keeps its byte
+	const m = empty();
+	m.channels.push(newChannel({ name: "MDC", rxHz: 453100000, txHz: 458100000 }));
+	const r = encodeChannel(m.channels[0], blankChannel());
+	for (const v of [0xFF, 0x00, 0xE1]) {
+		r[0x32] = v;
+		const c = decodeChannel(r);
+		assert.equal(c.mdcDos, false);
+		assert.equal(encodeChannel(c, r.slice())[0x32], v);
+	}
+	r[0x32] = 0xE1;
+	const c = decodeChannel(r);
+	c.mdcDos = true;
+	const on = encodeChannel(c, r.slice());
+	assert.equal(on[0x32], 0xE2);
+	assert.equal(decodeChannel(on).mdcDos, true);
+	const off = decodeChannel(on);
+	off.mdcDos = false;
+	assert.equal(encodeChannel(off, on.slice())[0x32], 0xE0);
 });
 
 test("a channel's Accept invalid CRC is bits 5-4 of byte 0x2A = 2; 0xFF and 0xBF read as off", () => {

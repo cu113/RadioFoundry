@@ -11,8 +11,8 @@
 #include <stdbool.h>
 #include "mdc/mdc_dos.h"
 
-// On by default in this build. Off, the receive path is let go at the next service call and nothing mutes (the
-// tests; a setting later)
+// On by default in this build (which channels mute is each channel's flag). Off, the receive path is let go at the next
+// service call and nothing mutes (the tests)
 void mdc_dos_rx_enable(bool on);
 bool mdc_dos_rx_enabled(void);
 // Once a poll. want: receiving FM on a channel DOS covers, and the receive path is not APRS's (the radio core
