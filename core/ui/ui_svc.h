@@ -508,6 +508,9 @@ typedef enum {
 	// Our position sent in YSF DN calls 0 / 1 (Settings > Location and quick settings, CONFIG_YSF; the position
 	// service's, as UI_SET_POS_DMR_CALLS)
 	UI_SET_POS_YSF_CALLS,
+	// MDC1200 mute (Settings > Talk, CONFIG_MDC_DOS; docs/spec/mdc1200-dos.md 5): the hang after a burst in ms (0..200),
+	// the longest mute in ms (200..2000), the trigger preset radio_mdc_sens_t (radio_settings_t.mdc_*)
+	UI_SET_MDC_HANG_MS, UI_SET_MDC_CAP_MS, UI_SET_MDC_SENS,
 	UI_SET_COUNT
 } ui_setting_t;
 

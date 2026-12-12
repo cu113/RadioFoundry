@@ -11,10 +11,13 @@
 #include <stdbool.h>
 #include "mdc/mdc_dos.h"
 
-// On by default in this build. Off, the receive path is let go at the next service call and nothing mutes (the
-// tests; a setting later)
+// On by default in this build (which channels mute is each channel's flag). Off, the receive path is let go at the next
+// service call and nothing mutes (the tests)
 void mdc_dos_rx_enable(bool on);
 bool mdc_dos_rx_enabled(void);
+// The user's settings (radio_settings_t.mdc_*): the hang and the cap in ms, the preset (MDC_DOS_PRESET_*). Cheap to
+// call every poll: a change applies to a running detector at once, else at the next start
+void mdc_dos_rx_config(uint16_t hang_ms, uint16_t cap_ms, uint8_t preset);
 // Once a poll. want: receiving FM on a channel DOS covers, and the receive path is not APRS's (the radio core
 // decides). Reads the audio that arrived since the last call
 void mdc_dos_rx_service(bool want, uint32_t now_ms);

@@ -107,11 +107,22 @@ static run_t run(mdc_dos_t *d, int n)
 	return r;
 }
 
+static uint8_t preset;	// MDC_DOS_PRESET_*: every case runs with each
+static const char *const preset_names[] = { "normal", "fast", "strict" };
+
 static void init(mdc_dos_t *d)
 {
 	mdc_dos_params_t p;
-	mdc_dos_params_default(&p);
+	mdc_dos_params_preset(&p, preset);
 	mdc_dos_init(d, &p);
+}
+
+// The trigger run of the preset, in samples
+static int trig_samples(void)
+{
+	mdc_dos_params_t p;
+	mdc_dos_params_preset(&p, preset);
+	return p.trig_blocks * 40;
 }
 
 static int16_t *voice;
@@ -161,7 +172,7 @@ static void test_single(void)
 						CHECK(r.triggers == 1 && r.gaps == 0 && r.falses == 0,
 						      "noise %.2f amp %.2f tilt %.1f off %.2f x%d at %d: %u triggers, %d gaps, %u false",
 						      noises[z], amps[a], tilts[t], offs[o], packets, start, r.triggers, r.gaps, r.falses);
-						CHECK(chirp >= 0 && chirp <= 30 * 8, "chirp %d samples (amp %.2f tilt %.1f)", chirp,
+						CHECK(chirp >= 0 && chirp <= trig_samples() + 15 * 8, "chirp %d samples (amp %.2f tilt %.1f)", chirp,
 						      amps[a], tilts[t]);
 						CHECK(tail >= 0 && tail <= 80 * 8, "unmuted %d samples after the end (amp %.2f tilt %.1f off %.2f)", tail, amps[a], tilts[t], offs[o]);
 						if (chirp > worst_chirp) {
@@ -172,8 +183,8 @@ static void test_single(void)
 			}
 		}
 	}
-	printf("# single and double bursts: %d cases, worst chirp %.1f ms before the half latency\n", cases,
-	       worst_chirp / 8.0);
+	printf("# %s: single and double bursts: %d cases, worst chirp %.1f ms before the half latency\n",
+	       preset_names[preset], cases, worst_chirp / 8.0);
 }
 
 // Post-ID: the burst right after speech, no quiet between
@@ -190,7 +201,7 @@ static void test_post_id(void)
 	mdc_dos_t d;
 	init(&d);
 	run_t r = run(&d, n + len + 2000);
-	CHECK(r.triggers == 1 && r.first_mute >= n && r.first_mute - n <= 25 * 8,
+	CHECK(r.triggers == 1 && r.first_mute >= n && r.first_mute - n <= trig_samples() + 10 * 8,
 	      "post-ID: %u triggers, first mute %d samples after the burst start", r.triggers, r.first_mute - n);
 }
 
@@ -210,7 +221,7 @@ static void test_voice(const char *name)
 		run_t r = run(&d, n);
 		CHECK(r.triggers == 0, "%s at x%.2f: %u false triggers, longest mute %u ms", name, gains[g], r.triggers,
 		      d.st.last_mute_ms);
-		printf("# %s x%.2f: %u triggers\n", name, gains[g], r.triggers);
+		printf("# %s: %s x%.2f: %u triggers\n", preset_names[preset], name, gains[g], r.triggers);
 	}
 }
 
@@ -316,14 +327,19 @@ int main(int argc, char **argv)
 	const char *dir = argc > 1 ? argv[1] : "../data/voice";
 	char path[512];
 	snprintf(path, sizeof path, "%s/test_transmission.pcm", dir);
-	load_voice(path);
-	test_post_id();
-	test_voice("test_transmission");
-	snprintf(path, sizeof path, "%s/ten_second_countdown.pcm", dir);
-	load_voice(path);
-	test_voice("ten_second_countdown");
-	test_single();
-	test_not_mdc();
+	// The user's presets (mdc_dos_params_preset): each still mutes every burst and nothing else
+	for (preset = MDC_DOS_PRESET_NORMAL; preset <= MDC_DOS_PRESET_STRICT; preset++) {
+		snprintf(path, sizeof path, "%s/test_transmission.pcm", dir);
+		load_voice(path);
+		test_post_id();
+		test_voice("test_transmission");
+		snprintf(path, sizeof path, "%s/ten_second_countdown.pcm", dir);
+		load_voice(path);
+		test_voice("ten_second_countdown");
+		test_single();
+		test_not_mdc();
+	}
+	preset = MDC_DOS_PRESET_NORMAL;
 	test_cap();
 	test_lockout();
 	test_set_params();
