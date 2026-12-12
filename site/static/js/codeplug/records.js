@@ -98,6 +98,7 @@ export function decodeChannel(r) {
 		sfrB: r[0x2A] & ~0x70,
 		toneBurst: r[0x2A] !== 0xFF && (r[0x2A] & 0x40) !== 0,	// FM: SFR byte B bit 6, read without the SFR flag (7.3.3); 0xFF = not set
 		acceptBadCrc: (r[0x2A] & 0x30) === 0x20,	// SFR byte B bits 5-4 = 2 (7.3.3); 0xFF and 0xBF read as off
+		mdcDos: (r[0x32] & 0x03) === 0x02,	// FM: MDC1200 mute, flag3 bits 1-0 = 2 (7.3.3); 0xFF and 0x00 read as off
 	};
 }
 
@@ -142,6 +143,8 @@ export function encodeChannel(c, r) {
 	}
 	r[0x25] = c.sfrA & 0xFF;
 	r[0x2A] = (c.sfrB & 0x8F) | (c.toneBurst ? 0x40 : 0) | (c.acceptBadCrc ? 0x20 : 0);	// bits 5-4 always written: never 0xFF
+	// MDC1200 mute only when it changes, so the vendor bits of a record we didn't write stay as they were
+	if (!!c.mdcDos !== ((r[0x32] & 0x03) === 0x02)) r[0x32] = (r[0x32] & ~0x03) | (c.mdcDos ? 0x02 : 0);
 	return r;
 }
 

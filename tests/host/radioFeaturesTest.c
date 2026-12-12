@@ -1974,6 +1974,49 @@ static void test_scan_dmr_high_floor(void)
 	hw.sig[0].dbm = 0;
 }
 
+// The MDC1200 mute settings (mdc1200-dos.md 5): the defaults with a store from before them (0), clamped to their
+// steps and limits, and kept in rs_mdc (settings-store.md 3)
+static void set_mdc(radio_settings_t *s)
+{
+	s->mdc_hang_ms = 125;		// steps of 10: 120
+	s->mdc_cap_ms = 5000;		// the most: 2000
+	s->mdc_sens = RADIO_MDC_SENS_STRICT;
+}
+static void set_mdc_low(radio_settings_t *s)
+{
+	s->mdc_hang_ms = 0;
+	s->mdc_cap_ms = 50;		// the least: 200
+	s->mdc_sens = 7;		// unknown: normal
+}
+
+static void test_mdc_settings(void)
+{
+	start();
+	CHECK(sm.set.mdc_hang_ms == RADIO_MDC_HANG_MS && sm.set.mdc_cap_ms == RADIO_MDC_CAP_MS &&
+	      sm.set.mdc_sens == RADIO_MDC_SENS_NORMAL);
+	settings(set_mdc);
+	CHECK(sm.set.mdc_hang_ms == 120 && sm.set.mdc_cap_ms == RADIO_MDC_CAP_MAX_MS &&
+	      sm.set.mdc_sens == RADIO_MDC_SENS_STRICT);
+	settings_t st;
+	settings_read(&st);
+	CHECK(st.rs_mdc[0] == (13u | (2u << 6)) && st.rs_mdc[1] == 20);
+	radio_sm_init(&sm, now);
+	CHECK(sm.set.mdc_hang_ms == 120 && sm.set.mdc_cap_ms == 2000 && sm.set.mdc_sens == RADIO_MDC_SENS_STRICT);
+	settings(set_mdc_low);
+	CHECK(sm.set.mdc_hang_ms == 0 && sm.set.mdc_cap_ms == RADIO_MDC_CAP_MIN_MS &&
+	      sm.set.mdc_sens == RADIO_MDC_SENS_NORMAL);
+	settings_read(&st);
+	CHECK(st.rs_mdc[0] == 1 && st.rs_mdc[1] == 2);	// a hang of 0 is kept as 0, not the default
+	radio_sm_init(&sm, now);
+	CHECK(sm.set.mdc_hang_ms == 0 && sm.set.mdc_cap_ms == 200);
+	settings_t *w = settings_begin();
+	w->rs_mdc[0] = w->rs_mdc[1] = 0;
+	settings_end(now);
+	radio_sm_init(&sm, now);
+	CHECK(sm.set.mdc_hang_ms == RADIO_MDC_HANG_MS && sm.set.mdc_cap_ms == RADIO_MDC_CAP_MS &&
+	      sm.set.mdc_sens == RADIO_MDC_SENS_NORMAL);
+}
+
 // ---- Dual watch (CONFIG_DUAL_WATCH): two channels of any zone or the VFO, PTT on the selected one ----
 #if CONFIG_DUAL_WATCH
 static void dual(radio_dual_ref_t a, radio_dual_ref_t b, uint8_t sel)
@@ -4968,6 +5011,7 @@ int main(void)
 	test_dual_rx2();
 #endif
 	test_tot_and_beeps();
+	test_mdc_settings();
 	test_beep_follows_volume();
 	test_beep_volume_cap();
 	test_beep_knob_cap();

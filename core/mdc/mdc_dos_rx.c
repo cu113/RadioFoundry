@@ -18,7 +18,33 @@ static struct {
 	bool sql_open;
 	uint32_t retry_ms;
 	uint32_t start_fails;
+	uint16_t hang_ms, cap_ms;	// mdc_dos_rx_config; 0 = the default
+	uint8_t preset;
 } dos;
+
+static void params(mdc_dos_params_t *p)
+{
+	mdc_dos_params_preset(p, dos.preset);
+	if (dos.cap_ms != 0) {
+		p->hang_ms = dos.hang_ms;
+		p->cap_ms = dos.cap_ms;
+	}
+}
+
+void mdc_dos_rx_config(uint16_t hang_ms, uint16_t cap_ms, uint8_t preset)
+{
+	if (hang_ms == dos.hang_ms && cap_ms == dos.cap_ms && preset == dos.preset) {
+		return;
+	}
+	dos.hang_ms = hang_ms;
+	dos.cap_ms = cap_ms;
+	dos.preset = preset;
+	if (dos.running) {
+		mdc_dos_params_t p;
+		params(&p);
+		mdc_dos_set_params(&dos.det, &p);
+	}
+}
 
 static bool path_ok(void)
 {
@@ -59,7 +85,7 @@ void mdc_dos_rx_service(bool want, uint32_t now_ms)
 	want = want && !dos.disabled && path_ok();
 	if (want && !dos.running && (!dos.retry_wait || (int32_t)(now_ms - dos.retry_ms) >= 0)) {
 		mdc_dos_params_t p;
-		mdc_dos_params_default(&p);
+		params(&p);
 		mdc_dos_init(&dos.det, &p);
 		dos.running = board.afsk->rx_start();
 		dos.retry_wait = !dos.running;

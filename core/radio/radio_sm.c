@@ -196,6 +196,8 @@ void radio_settings_default(radio_settings_t *s)
 	s->scan_delay_ms = RADIO_SCAN_DELAY_MS;
 	s->scan_dwell_ms = RADIO_SCAN_DWELL_MS;
 	s->dual_delay_ms = RADIO_DUAL_DELAY_MS;
+	s->mdc_hang_ms = RADIO_MDC_HANG_MS;
+	s->mdc_cap_ms = RADIO_MDC_CAP_MS;
 	s->beep_level = 50;
 	s->key_beep = true;
 	s->talk_permit = true;
@@ -1045,7 +1047,8 @@ static void tune(radio_sm_t *sm, uint32_t now_ms)
 #endif
 #if CONFIG_MDC_DOS
 	// Out of FM, or onto the APRS frequency: the detector lets go of the receive path for the same reason, and for APRS
-	if (mdc_dos_rx_running() && !(sm->view.ch.mode == RADIO_MODE_FM && sm->view.ch.rx_hz != aprs_rx_freq())) {
+	if (mdc_dos_rx_running() &&
+	    !(sm->view.ch.mdc_dos && sm->view.ch.mode == RADIO_MODE_FM && sm->view.ch.rx_hz != aprs_rx_freq())) {
 		mdc_dos_rx_release();
 	}
 #endif
@@ -6205,11 +6208,14 @@ static inline void aprs_rf_abort(radio_sm_t *sm, uint32_t now_ms) { (void)sm; (v
 #if CONFIG_APRS
 // Every poll, before anything else: the engine, the "after PTT" trigger, a transmission to start
 #if CONFIG_MDC_DOS
-// MDC1200 data operated squelch (docs/spec/mdc1200-dos.md 4): on while receiving FM on the selected channel. Not on
-// the APRS frequency, whose receive path is APRS's, nor while scanning (every hop would route the receiver and back)
+_Static_assert(RADIO_MDC_SENS_FAST == MDC_DOS_PRESET_FAST && RADIO_MDC_SENS_STRICT == MDC_DOS_PRESET_STRICT,
+	       "radio_settings_t.mdc_sens is the detector's preset");
+// MDC1200 data operated squelch (docs/spec/mdc1200-dos.md 4): on while receiving FM on a selected channel with its MDC
+// mute on (channel_t.mdc_dos). Not on the APRS frequency, whose receive path is APRS's, nor while scanning (every hop
+// would route the receiver and back)
 static void mdc_dos_poll(radio_sm_t *sm, uint32_t now_ms)
 {
-	bool want = sm->view.ch.mode == RADIO_MODE_FM && !sm->hotspot && !parked(&sm->view.ch) &&
+	bool want = sm->view.ch.mdc_dos && sm->view.ch.mode == RADIO_MODE_FM && !sm->hotspot && !parked(&sm->view.ch) &&
 		    sm->view.state != RS_TX && sm->view.ch.rx_hz != 0u && sm->view.ch.rx_hz != aprs_rx_freq() &&
 		    !aprs_rx_listening();
 #if CONFIG_APRS_AFSK
@@ -6219,6 +6225,7 @@ static void mdc_dos_poll(radio_sm_t *sm, uint32_t now_ms)
 	want = want && !scan_on(&sm->scan);
 #endif
 	bool was = mdc_dos_rx_muted();
+	mdc_dos_rx_config(sm->set.mdc_hang_ms, sm->set.mdc_cap_ms, sm->set.mdc_sens);	// a change applies at once
 	mdc_dos_rx_service(want, now_ms);
 	if (mdc_dos_rx_muted() != was) {
 		outputs(sm);	// the speaker follows at once, not at the next state change
@@ -8055,6 +8062,16 @@ static void clamp_settings(radio_settings_t *s)
 	if (s->bcast_step > RADIO_BCAST_STEP_100) {
 		s->bcast_step = RADIO_BCAST_STEP_200_ODD;
 	}
+	s->mdc_hang_ms = (uint16_t)(s->mdc_hang_ms > RADIO_MDC_HANG_MAX_MS ? RADIO_MDC_HANG_MAX_MS : s->mdc_hang_ms / 10u * 10u);
+	if (s->mdc_cap_ms < RADIO_MDC_CAP_MIN_MS) {
+		s->mdc_cap_ms = RADIO_MDC_CAP_MIN_MS;
+	} else if (s->mdc_cap_ms > RADIO_MDC_CAP_MAX_MS) {
+		s->mdc_cap_ms = RADIO_MDC_CAP_MAX_MS;
+	}
+	s->mdc_cap_ms = (uint16_t)(s->mdc_cap_ms / 100u * 100u);
+	if (s->mdc_sens >= RADIO_MDC_SENS_COUNT) {
+		s->mdc_sens = RADIO_MDC_SENS_NORMAL;
+	}
 	if (s->roam_rssi_dbm < -125) {
 		s->roam_rssi_dbm = -125;
 	} else if (s->roam_rssi_dbm > -60) {
@@ -8123,6 +8140,15 @@ static void settings_to_radio(const settings_t *st, radio_settings_t *s)
 		s->bcast_step = (uint8_t)(st->rs_bcast_step - 1u);
 		clamp_settings(s);
 	}
+	// MDC1200 mute: 0 (a record from before it) keeps each default
+	if ((st->rs_mdc[0] & SETTINGS_MDC_HANG) != 0) {
+		s->mdc_hang_ms = (uint16_t)(((st->rs_mdc[0] & SETTINGS_MDC_HANG) - 1u) * 10u);
+	}
+	s->mdc_sens = (uint8_t)((st->rs_mdc[0] & SETTINGS_MDC_SENS) >> SETTINGS_MDC_SENS_SHIFT);
+	if (st->rs_mdc[1] != 0) {
+		s->mdc_cap_ms = (uint16_t)(st->rs_mdc[1] * 100u);
+	}
+	clamp_settings(s);
 	s->tones_off = settings_tones_off(st) & RADIO_TONES_MASK;	// 0, all on, in a record from before it
 #if CONFIG_SIG_TONES
 	for (int i = 0; i < SIG_EV_COUNT; i++) {
@@ -8185,6 +8211,9 @@ static void radio_to_settings(const radio_settings_t *s, uint32_t now_ms)
 	st->rs_reply_s = s->reply_s;
 	st->rs_dual_delay = (uint8_t)(s->dual_delay_ms / 100u + 1u);
 	st->rs_bcast_step = (uint8_t)(s->bcast_step + 1u);
+	st->rs_mdc[0] = (uint8_t)(((s->mdc_hang_ms / 10u + 1u) & SETTINGS_MDC_HANG) |
+				  ((s->mdc_sens << SETTINGS_MDC_SENS_SHIFT) & SETTINGS_MDC_SENS));
+	st->rs_mdc[1] = (uint8_t)(s->mdc_cap_ms / 100u);
 	settings_set_tones_off(st, s->tones_off);
 #if CONFIG_SIG_TONES
 	for (int i = 0; i < SIG_EV_COUNT; i++) {

@@ -443,7 +443,7 @@ assuming 500 ms steps (`codeplug.c` `GEN_HANG_UNIT_MS`, `dmr-voice.md` 7); that 
 | 0x2E | 2 | TX contact index, LE, 1-based, 0 = none |
 | 0x30 | 1 | flag1: bits 0-1 talker alias TX on TS1, bits 2-3 on TS2 (0 off, 1 APRS, 2 text, 3 both). RadioFoundry reads APRS as "our position in this channel's calls" (GPS Info, `dmr-voice.md` 3.1), in builds without APRS too |
 | 0x31 | 1 | flag2: bit 6 = timeslot 2 (clear = TS1) |
-| 0x32 | 1 | flag3: bits 6-7 = 0b11 STE, bit 5 non-STE.  |
+| 0x32 | 1 | flag3: bits 6-7 = 0b11 STE, bit 5 non-STE (vendor). Bits 1-0 (ours): 2 = MDC1200 mute on FM ([mdc1200-dos.md](mdc1200-dos.md) 5); any other value is off, so 0xFF and 0x00 read as off. Written only when the setting changes, so a record keeps its other bits |
 | 0x33 | 1 | flag4: bit 7 power (vendor; superseded by 0x19), bit 6 VOX, bit 5 zone scan skip, bit 4 all-channel scan skip, bit 3 talkaround (unused), bit 2 RX only, bit 1 bandwidth 25 kHz (clear = 12.5 kHz), bit 0 squelch (vendor) |
 | 0x34 | 2 | VFO offset frequency (vendor; qdmr uses it as the VFO TX offset) |
 | 0x36 | 1 | VFO flags: bits 4-7 step index (2.5, 5, 6.25, 10, 12.5, 25, 30, 50 kHz); bits 2-3 offset mode (qdmr) |
@@ -714,7 +714,7 @@ The new firmware should keep its settings elsewhere, and treat bytes 0x604B..0x6
 - **APRS magic.** 0x4153 now, 0x4152 in older records (7.3.8).
 - **Voice prompt versions.** 8 for mono radios, 9 for color radios. A version mismatch makes the radio fall back to
   beeps.
-- **Our additions.** The SFR bytes (with the tone burst bit) and flag 1 bit 1, the `D` commands, the codeplug settings
+- **Our additions.** The SFR bytes (with the tone burst bit), flag 1 bit 1, flag 3 bits 1-0 (MDC1200 mute), the `D` commands, the codeplug settings
   area at EEPROM image 0xE000 ([codeplug-settings.md](codeplug-settings.md)) and the network mode USB identities
   (PID 0x0095 / 0x0096) don't exist in R20260131. They are invisible to the CPS, which round-trips the bytes it read.
 
