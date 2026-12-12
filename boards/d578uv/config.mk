@@ -64,3 +64,4 @@ BOARD_NOT_WRITTEN += SFR_CWID	# needs SFR (above)
 BOARD_NOT_WRITTEN += AUDIO_PROBE	# the probe taps an audio chip's PCM path; the voice stays in the baseband here
 BOARD_NOT_WRITTEN += NET_USRP	# needs an audio tap (PCM both ways): the voice stays in the baseband, only receive audio reaches the MCU
 BOARD_REQUIRED := FM
+BOARD_NOT_WRITTEN += MDC_DOS	# the detector's filters are for 8 kHz; this receive path runs at 9600 Hz

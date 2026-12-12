@@ -105,3 +105,4 @@ MCU_DEFS += -DGD88_DMR_TX=$(GD88B_DMR_TX)
 endif
 # B's IF: A's is 45 MHz
 MCU_DEFS += -DGD88_IF_HZ=51550000u
+BOARD_UNSUPPORTED += MDC_DOS	# the FM receive audio copy is SoC A's, like APRS receive
