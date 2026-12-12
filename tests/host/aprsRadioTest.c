@@ -2472,7 +2472,7 @@ static void test_rx_board_only(void)
 
 #if CONFIG_MDC_DOS
 // MDC1200 data operated squelch through the radio core (docs/spec/mdc1200-dos.md 4): on an FM channel that isn't the
-// APRS frequency the detector takes the board's receive path, and a burst under an open squelch closes the speaker
+// APRS frequency, with the channel's MDC mute flag on, the detector takes the board's receive path, and a burst under an open squelch closes the speaker
 // path for its length (a short chirp first), then opens it again. Off, nothing mutes and the path is let go
 static void test_mdc_dos(void)
 {
@@ -2494,6 +2494,11 @@ static void test_mdc_dos(void)
 	for (int i = 0; i < 16000; i++) {
 		audio[i] = (int16_t)(f[i] * 32767.0f);
 	}
+	// A channel without the MDC mute flag (docs/spec/mdc1200-dos.md 5) never takes the path
+	run(200);
+	CHECK(!mdc_dos_rx_running() && brx.starts == 0);
+	chan.mdc_dos = true;
+	radio_sm_init(&sm, now);
 	run(200);
 	CHECK(mdc_dos_rx_running() && brx.starts == 1);
 	brx.s = audio;
@@ -2531,6 +2536,7 @@ static void test_mdc_dos(void)
 	CHECK(!mdc_dos_rx_running() && brx.stops == 1);
 	fake_afsk = saved;
 	mdc_dos_rx_enable(false);
+	chan.mdc_dos = false;
 }
 #endif
 

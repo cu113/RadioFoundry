@@ -38,6 +38,17 @@ void mdc_dos_params_default(mdc_dos_params_t *p)
 	p->min_energy = 40u * 32u * 32u;	// rms 32 x 8 = 256 of 32,768: about -42 dBFS
 }
 
+void mdc_dos_params_preset(mdc_dos_params_t *p, uint8_t preset)
+{
+	mdc_dos_params_default(p);
+	if (preset == MDC_DOS_PRESET_FAST) {
+		p->trig_blocks = 2;	// 10 ms
+	} else if (preset == MDC_DOS_PRESET_STRICT) {
+		p->trig_blocks = 4;	// 20 ms
+		p->inclass_q8 = 166;	// 65 %
+	}
+}
+
 static uint32_t ms_blocks(uint16_t ms)
 {
 	return (ms + MDC_DOS_BLOCK_MS - 1u) / MDC_DOS_BLOCK_MS;

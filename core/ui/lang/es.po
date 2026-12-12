@@ -2273,6 +2273,11 @@ msgid "Tone burst"
 msgstr "Ráfaga de tono"
 
 #: core/ui/ui_menus.c
+msgctxt "CHAN_LABEL_MDC_MUTE"
+msgid "MDC mute"
+msgstr "Silencio MDC"
+
+#: core/ui/ui_menus.c
 msgctxt "CHAN_AES_KEY"
 msgid "AES key"
 msgstr "Clave AES"
@@ -3783,6 +3788,21 @@ msgid "Channel"
 msgstr "Canal"
 
 #: core/ui/ui_menus.c
+msgctxt "SET_VALUE_MDC_NORMAL"
+msgid "Normal"
+msgstr "Normal"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_MDC_FAST"
+msgid "Fast"
+msgstr "Rápido"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_MDC_STRICT"
+msgid "Strict"
+msgstr "Estricto"
+
+#: core/ui/ui_menus.c
 msgctxt "SET_VALUE_MSGFMT_AUTOMATIC"
 msgid "Automatic"
 msgstr "Automático"
@@ -4056,6 +4076,21 @@ msgstr "Recepción SFR"
 msgctxt "SET_LABEL_SFR_CW_ID"
 msgid "SFR CW ID"
 msgstr "ID CW SFR"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_MDC_TRIGGER"
+msgid "MDC mute trigger"
+msgstr "Disparo silencio MDC"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_MDC_HANG"
+msgid "MDC mute hang"
+msgstr "Cola silencio MDC"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_MDC_LIMIT"
+msgid "MDC mute limit"
+msgstr "Límite silencio MDC"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_PRIVACY_KEY_TYPE"

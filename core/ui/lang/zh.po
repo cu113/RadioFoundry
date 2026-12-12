@@ -2275,6 +2275,11 @@ msgid "Tone burst"
 msgstr "突发音"
 
 #: core/ui/ui_menus.c
+msgctxt "CHAN_LABEL_MDC_MUTE"
+msgid "MDC mute"
+msgstr "MDC 静音"
+
+#: core/ui/ui_menus.c
 msgctxt "CHAN_AES_KEY"
 msgid "AES key"
 msgstr "AES 密钥"
@@ -3785,6 +3790,21 @@ msgid "Channel"
 msgstr "信道"
 
 #: core/ui/ui_menus.c
+msgctxt "SET_VALUE_MDC_NORMAL"
+msgid "Normal"
+msgstr "正常"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_MDC_FAST"
+msgid "Fast"
+msgstr "快速"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_MDC_STRICT"
+msgid "Strict"
+msgstr "保守"
+
+#: core/ui/ui_menus.c
 msgctxt "SET_VALUE_MSGFMT_AUTOMATIC"
 msgid "Automatic"
 msgstr "自动"
@@ -4058,6 +4078,21 @@ msgstr "单频中继接收"
 msgctxt "SET_LABEL_SFR_CW_ID"
 msgid "SFR CW ID"
 msgstr "单频中继 CW ID"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_MDC_TRIGGER"
+msgid "MDC mute trigger"
+msgstr "MDC 静音灵敏度"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_MDC_HANG"
+msgid "MDC mute hang"
+msgstr "MDC 静音延时"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_MDC_LIMIT"
+msgid "MDC mute limit"
+msgstr "MDC 静音上限"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_PRIVACY_KEY_TYPE"

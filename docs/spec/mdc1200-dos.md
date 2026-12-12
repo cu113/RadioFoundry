@@ -94,7 +94,7 @@ The detector reads the board's FM receive audio through `board.afsk`'s receive p
 receive uses. It needs `rx_rate_hz` 8000. A board whose path routes its speaker through the same chip that copies the
 audio (the APRS listen route) keeps the copy running while `audio(false)` closes the speaker. That call is the mute.
 
-The radio core runs it while the radio receives FM on the selected channel, not transmitting, not a hotspot, not
+The radio core runs it while the radio receives FM on the selected channel with MDC mute on (section 5), not transmitting, not a hotspot, not
 scanning, and not on the APRS receive frequency. APRS keeps the path there. It lets go of the path before a tune out
 of FM or onto the APRS frequency, as APRS does. Monitor plays a burst. Dual watch's second receiver doesn't take the
 speaker during a mute.
@@ -103,12 +103,32 @@ The radio task reads the audio once a poll (25 ms), and the board hands it over 
 trigger's 15 to 25 ms plus up to one poll plus the board's block latency. A detector woken by each block would remove
 the poll's share.
 
-`mdc_dos_rx_enable(false)` turns it off at run time. Version 1 has no setting or menu entry, so it is on in every
-build with the switch.
+`mdc_dos_rx_enable(false)` turns it off at run time (the tests). A channel without MDC mute never takes the path.
 
-## 5. Not in version 1
+## 5. Settings
 
-- A per-channel flag, a setting and a menu entry.
+**Per channel.** `channel_t.mdc_dos`, off by default. Stored in the channel record's flag 3 (offset 0x32) bits 1-0:
+2 = on, any other value off, so a record filled with 0xFF or 0x00 reads as off ([open-firmware-cps.md](open-firmware-cps.md)
+7.3.3). The firmware and the web Codeplug Editor write the bits only when the setting changes, so the vendor's bits 7-2
+stay as read. Edited in the channel menu ("MDC mute", FM channels, not on a listen-only band), the web Codeplug Editor
+(the "MDC1200 Mute" box), and CSV (the "MDC Mute" column). qdmr has no such field: an export notes the channels that
+lose it.
+
+**For the radio** (Settings > Talk, `radio_settings_t.mdc_*`, stored in `settings_t.rs_mdc`,
+[settings-store.md](settings-store.md) 3):
+
+| Row | Values | Default | Meaning |
+| --- | --- | --- | --- |
+| MDC mute trigger | Normal, Fast, Strict | Normal | The detector's preset (`mdc_dos_params_preset`). Normal mutes after a 15 ms run. Fast after 10 ms: a shorter chirp, more risk of a false mute on voice or noise. Strict after 20 ms, with 65 % of the zero crossing intervals in class instead of 60 %: fewer false mutes, a longer chirp |
+| MDC mute hang | 0 to 200 ms, steps of 10 | 40 ms | The mute holds this long after the burst's energy drops. Longer covers a fade in the burst; shorter gives back the speaker sooner after a post-ID |
+| MDC mute limit | 200 to 2000 ms, steps of 100 | 600 ms | The longest mute. A stuck carrier of MSK or a long false trigger unmutes here. Raise it if long MDC bursts (several packets) unmute before their end |
+
+The host tests run every case of section 3.1 with each preset; all three mute every test burst and none of the voice
+or tone cases. They don't show Strict's lower false-mute rate, because Normal has no false mute on that set either:
+that needs off-air audio.
+
+## 6. Not yet
+
 - A sync word confirm. It needs an MDC1200 demodulator and lets a false trigger end within about 100 ms.
 - Decoding the caller's unit ID, encoding MDC1200 on transmit.
 - A wake per audio block, for a shorter chirp.

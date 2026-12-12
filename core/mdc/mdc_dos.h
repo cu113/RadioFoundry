@@ -88,6 +88,11 @@ typedef struct {
 } mdc_dos_t;
 
 void mdc_dos_params_default(mdc_dos_params_t *p);
+// The presets a user picks from (docs/spec/mdc1200-dos.md 5): the defaults, then the trigger changed
+#define MDC_DOS_PRESET_NORMAL	0u	// the defaults: a 15 ms run mutes
+#define MDC_DOS_PRESET_FAST	1u	// a 10 ms run: a shorter chirp, more false mutes
+#define MDC_DOS_PRESET_STRICT	2u	// a 20 ms run, and 65 % of the intervals in class: fewer false mutes
+void mdc_dos_params_preset(mdc_dos_params_t *p, uint8_t preset);
 void mdc_dos_init(mdc_dos_t *d, const mdc_dos_params_t *p);
 // New parameters, keeping the state (live tuning). Out of range values are clamped
 void mdc_dos_set_params(mdc_dos_t *d, const mdc_dos_params_t *p);

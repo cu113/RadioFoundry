@@ -262,6 +262,10 @@ typedef struct {
 	// DMR AES: the end of the MI positions reserved for our overs (dmrAesSeq_t, dmr-voice.md 5.1; appended: an older
 	// record reads 0, no position yet). A restart starts here, past every position sent
 	uint32_t aes_mi_res;
+	// MDC1200 mute (CONFIG_MDC_DOS; mdc1200-dos.md 5; appended: an older record reads 0, every default): [0] bits 4-0
+	// the hang / 10 ms + 1, bits 7-6 the trigger preset (radio_mdc_sens_t); [1] the limit / 100 ms. 0 = the default
+	uint8_t rs_mdc[2];
+	uint8_t reserved12[2];		// 0
 } settings_t;
 
 // Pages: settings_t is stored as records of SETTINGS_PAGE_BYTES each (settings-store.md 2.1). Only the pages its size
@@ -450,6 +454,10 @@ static inline void settings_set_tones_off(settings_t *s, uint8_t off)
 #define SETTINGS_RPT_SFR_RX_SHIFT	1
 #define SETTINGS_RPT_SFR_CWID		0x38u	// the SFR repeater's CW ID interval code (radio_cwid_interval_ms), 0 off
 #define SETTINGS_RPT_SFR_CWID_SHIFT	3
+// settings_t.rs_mdc[0]
+#define SETTINGS_MDC_HANG		0x1Fu	// the hang / 10 ms + 1, 0 = the default
+#define SETTINGS_MDC_SENS		0xC0u	// radio_mdc_sens_t
+#define SETTINGS_MDC_SENS_SHIFT		6
 
 // settings_t.ds_flags
 #define SETTINGS_DS_RADIO_CHECK_REPLY	0x01u

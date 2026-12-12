@@ -192,6 +192,17 @@ static __attribute__((noinline)) int32_t setting_get_radio(uint8_t id)
 		radio_get_settings(&rs);
 		return rs.dual_delay_ms;
 #endif
+#if CONFIG_MDC_DOS
+	case UI_SET_MDC_HANG_MS:
+		radio_get_settings(&rs);
+		return rs.mdc_hang_ms;
+	case UI_SET_MDC_CAP_MS:
+		radio_get_settings(&rs);
+		return rs.mdc_cap_ms;
+	case UI_SET_MDC_SENS:
+		radio_get_settings(&rs);
+		return rs.mdc_sens;
+#endif
 #if CONFIG_BCAST_FM
 	case UI_SET_BCAST_STEP:
 		radio_get_settings(&rs);
@@ -458,6 +469,11 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 #endif
 #if CONFIG_DUAL_WATCH
 	case UI_SET_DUAL_DELAY_MS:
+#endif
+#if CONFIG_MDC_DOS
+	case UI_SET_MDC_HANG_MS:
+	case UI_SET_MDC_CAP_MS:
+	case UI_SET_MDC_SENS:
 #endif
 #if CONFIG_BCAST_FM
 	case UI_SET_BCAST_STEP:
