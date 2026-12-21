@@ -6762,9 +6762,9 @@ static void tools_item(uint16_t row, ui_item_t *it)
 		break;
 #if CONFIG_DTMF_CONTACTS
 	case T_DTMF: {
-		// The contact picked, by name, or Off
+		// The contact sent on this channel, by name, or Off
 		char name[CODEPLUG_NAME_LEN + 1];
-		uint8_t n = ui_view()->dtmf_contact;
+		uint8_t n = radio_dtmf_contact(ui_view());
 		sb_str(&b, n != 0 && codeplug_dtmf_contact(n, name, NULL) ? name : TR(VALUE_OFF, "Off"));
 		break;
 	}

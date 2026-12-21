@@ -181,13 +181,16 @@ static const flow_t flows[] = {
 	{ "T YSF: 0 in Tools is Rooms", "dlmode:ysf", "ok 6 0", "screen=rooms shows=Node", 3, false },
 	{ "H YSF: # on Home is Rooms", "dlmode:ysf", "ctx", "screen=rooms shows=Node", 1, false },
 #if CONFIG_DTMF_CONTACTS
-	// DTMF contacts (radio-features.md 3.7b): the last tool; OK picks one, OK again or Off clears it
-	{ "T DTMF: the last tool lists the contacts", "", "ok 6 up ok", "screen=dtmf shows=Off shows=Gate shows=1234 shows=Phone_patch", 4, false },
-	{ "T DTMF: OK picks a contact", "ok 6 up ok", "down ok", "screen=dtmf shows=On_1234 toast=Code_sent_on_every_FM_PTT", 2, false },
-	{ "T DTMF: the strip on Home says DTMF", "dlmode:fm ok 6 up ok down ok", "back back back", "screen=home shows=DTMF", 3, false },
-	{ "T DTMF: Tools names the contact picked", "ok 6 up ok down ok back back", "6 up", "screen=tools shows=Gate", 2, false },
-	{ "T DTMF: OK again clears it", "ok 6 up ok down ok", "ok", "screen=dtmf hides=On_1234 toast=DTMF_code_off", 1, false },
-	{ "T DTMF: Off clears it", "dlmode:fm ok 6 up ok down ok", "up ok back back back wait:5000", "screen=home hides=DTMF", 5, false },
+	// DTMF contacts (radio-features.md 3.7b): the last tool; Channel's (the default), Off, then the contacts. OK picks
+	// one; OK on it again goes back to Channel's
+	{ "T DTMF: the last tool lists the contacts", "", "ok 6 up ok",
+	  "screen=dtmf shows=Channel's shows=Off shows=Gate shows=1234 shows=Phone_patch", 4, false },
+	{ "T DTMF: OK picks a contact", "ok 6 up ok", "down down ok", "screen=dtmf shows=On_1234 toast=Code_sent_on_every_FM_PTT", 3, false },
+	{ "T DTMF: the strip on Home says DTMF", "dlmode:fm ok 6 up ok down down ok", "back back back", "screen=home shows=DTMF", 3, false },
+	{ "T DTMF: Tools names the contact picked", "dlmode:fm ok 6 up ok down down ok back back", "6 up", "screen=tools shows=Gate", 2, false },
+	{ "T DTMF: OK again goes back to Channel's", "ok 6 up ok down down ok", "ok",
+	  "screen=dtmf hides=On_1234 toast=Channel's_DTMF_contact", 1, false },
+	{ "T DTMF: Off", "dlmode:fm ok 6 up ok down down ok", "up ok back back back wait:5000", "screen=home hides=DTMF", 5, false },
 #endif
 	// The DG-IDs: quick settings tile 8 (Width's place) sends; tile 2 (the squelch's, which doesn't gate YSF) hears
 	// (00: every DG-ID, so a gateway's answer on another one still plays); a channel's for now. Tiles 5 and 6 are

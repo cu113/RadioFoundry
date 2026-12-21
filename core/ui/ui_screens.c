@@ -568,8 +568,8 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 	else if (v->monitor && !v->aprs_tx && strip_fits(f, lx, rx, "MON"))
 		lx = gfx_text(f, lx + f->w, ty, "MON", swarn);
 #if CONFIG_DTMF_CONTACTS
-	// A DTMF contact goes out at each PTT (Tools > DTMF, radio-features.md 3.7b): on FM, where it is sent
-	else if (v->dtmf_contact != 0 && v->ch.mode == RADIO_MODE_FM && !v->aprs_tx && strip_fits(f, lx, rx, "DTMF"))
+	// A DTMF contact goes out at each PTT on this channel (Tools > DTMF or the channel's; radio-features.md 3.7b)
+	else if (radio_dtmf_contact(v) != 0 && !v->aprs_tx && strip_fits(f, lx, rx, "DTMF"))
 		lx = gfx_text(f, lx + f->w, ty, "DTMF", swarn);
 #endif
 #if CONFIG_USB_NETWORK && CONFIG_HOSTLINK

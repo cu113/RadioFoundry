@@ -477,9 +477,9 @@ void ui_svc_dtmf_block(bool blocked)
 }
 
 #if CONFIG_DTMF_CONTACTS
-void ui_svc_dtmf_contact(uint8_t n)
+void ui_svc_dtmf_contact(uint8_t pick)
 {
-	radio_req_dtmf_contact(n);
+	radio_req_dtmf_contact(pick);
 }
 #endif
 

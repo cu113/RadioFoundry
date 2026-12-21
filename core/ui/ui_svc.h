@@ -226,9 +226,9 @@ void ui_svc_vibrate(uint8_t vibe);
 void ui_svc_ptt_block(bool blocked);
 // Keys locked: DTMF keys send nothing during FM TX (radio-features.md 3.7). Weak no-op without the input layer
 void ui_svc_dtmf_block(bool blocked);
-// Tools > DTMF (CONFIG_DTMF_CONTACTS; radio-features.md 3.7b): send codeplug DTMF contact n at the start of every FM
-// transmission, 0 = none. radio_view_t.dtmf_contact says which is picked. Weak no-op without the radio core
-void ui_svc_dtmf_contact(uint8_t n);
+// Tools > DTMF (CONFIG_DTMF_CONTACTS; radio-features.md 3.7b): radio_view_t.dtmf_pick (0 the channel's DTMF contact,
+// RADIO_DTMF_PICK_OFF none, else that contact). Weak no-op without the radio core
+void ui_svc_dtmf_contact(uint8_t pick);
 // Keys locked with Settings > Key lock > Knob when locked Off: the radio holds its level and ignores the volume knob; false
 // follows the knob again. Weak no-op without the radio core
 void ui_svc_volume_hold(bool hold);

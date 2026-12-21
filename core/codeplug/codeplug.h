@@ -210,6 +210,10 @@ bool codeplug_set_aprs_freq(uint8_t n, uint32_t hz);
 // An open-firmware codeplug DTMF contact (open-firmware-cps.md 7.3.7): a name and up to 16 digits
 #define CODEPLUG_DTMF_CONTACTS	63
 #define CODEPLUG_DTMF_CODE_LEN	16
+// An FM channel's DTMF contact: channel_t.contact with its top bit set (open-firmware-cps.md 7.3.3: an FM channel has
+// no talk target, and a DMR contact number, 1..1024, never sets that bit), the contact's number in the low bits
+#define CODEPLUG_CONTACT_DTMF		0x8000u
+#define CODEPLUG_CONTACT_DTMF_NUM	0x003Fu
 // Contact n (1..CODEPLUG_DTMF_CONTACTS): its name and its code as text ("0"-"9", "A"-"D", "*", "#"); either may be
 // NULL. false when the record is empty, its code is empty, or there is no open-firmware codeplug
 bool codeplug_dtmf_contact(uint8_t n, char name[CODEPLUG_NAME_LEN + 1], char code[CODEPLUG_DTMF_CODE_LEN + 1]);

@@ -6671,6 +6671,19 @@ static void dtmf_cancel(radio_sm_t *sm, uint32_t now_ms)
 	}
 }
 
+#if CONFIG_DTMF_CONTACTS
+// At key-up: the code of the contact radio_dtmf_contact() names, read each time (one 32-byte record), so a codeplug
+// written since is followed
+static void dtmf_code_load(radio_sm_t *sm)
+{
+	uint8_t n = radio_dtmf_contact(&sm->view);
+	_Static_assert(CODEPLUG_DTMF_CODE_LEN == RADIO_DTMF_CODE_MAX, "a contact's code fits the radio core's copy");
+	if (n == 0 || !codeplug_dtmf_contact(n, NULL, sm->dtmf_code)) {
+		sm->dtmf_code[0] = 0;
+	}
+}
+#endif
+
 // Every poll while transmitting: the tone sounding ends once its key is up and it has had its shortest length; a
 // waiting digit starts after the gap
 static void dtmf_poll(radio_sm_t *sm, uint32_t now_ms)
@@ -6683,6 +6696,11 @@ static void dtmf_poll(radio_sm_t *sm, uint32_t now_ms)
 		sm->view.dtmf_ready = true;
 		sm->dtmf_ready_ms = now_ms;
 		changed(sm);
+#if CONFIG_DTMF_CONTACTS
+		if (sm->dtmf_code_i == 0) {
+			dtmf_code_load(sm);	// this transmission's contact: the pick or the channel's
+		}
+#endif
 	}
 	if (sm->view.dtmf != 0 && !sm->dtmf_held && now_ms - sm->dtmf_on_ms >= RADIO_DTMF_MIN_MS) {
 		dtmf_end(sm, now_ms);
@@ -6742,20 +6760,15 @@ static void dtmf_key(radio_sm_t *sm, char digit, bool down, uint32_t now_ms)
 }
 
 #if CONFIG_DTMF_CONTACTS
-// RREQ_DTMF_CONTACT: the contact whose code goes out at the start of each FM transmission, 0 = none. Read once here,
-// so a transmission never waits on the codeplug. A pick during a transmission takes effect from the next one
-static void dtmf_contact(radio_sm_t *sm, uint8_t n)
+// RREQ_DTMF_CONTACT: Tools > DTMF's pick (radio_view_t.dtmf_pick). The code is read at the next key-up, so a pick during
+// a transmission takes effect from the next one
+static void dtmf_contact(radio_sm_t *sm, uint8_t pick)
 {
-	char code[CODEPLUG_DTMF_CODE_LEN + 1];
-	if (n == 0 || !codeplug_dtmf_contact(n, NULL, code)) {
-		n = 0;
-		code[0] = 0;
+	if (pick != 0 && pick != RADIO_DTMF_PICK_OFF && !codeplug_dtmf_contact(pick, NULL, NULL)) {
+		pick = 0;
 	}
-	_Static_assert(CODEPLUG_DTMF_CODE_LEN == RADIO_DTMF_CODE_MAX, "a contact's code fits the radio core's copy");
-	memcpy(sm->dtmf_code, code, sizeof(sm->dtmf_code));
-	sm->dtmf_code_i = sm->view.state == RS_TX ? (uint8_t)strlen(code) : 0;
-	if (sm->view.dtmf_contact != n) {
-		sm->view.dtmf_contact = n;
+	if (sm->view.dtmf_pick != pick) {
+		sm->view.dtmf_pick = pick;
 		changed(sm);
 	}
 }

@@ -1239,9 +1239,9 @@ bool codeplug_dtmf_contact(uint8_t n, char name[CODEPLUG_NAME_LEN + 1], char cod
 	return true;
 }
 
-void ui_svc_dtmf_contact(uint8_t n)
+void ui_svc_dtmf_contact(uint8_t pick)
 {
-	view.dtmf_contact = codeplug_dtmf_contact(n, NULL, NULL) ? n : 0;
+	view.dtmf_pick = pick == RADIO_DTMF_PICK_OFF || codeplug_dtmf_contact(pick, NULL, NULL) ? pick : 0;
 }
 #endif
 

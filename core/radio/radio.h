@@ -162,6 +162,7 @@ typedef enum { RADIO_BATT_OK, RADIO_BATT_LOW, RADIO_BATT_CRITICAL } radio_batt_t
 #define RADIO_DTMF_SHOWN	8	// digits of this transmission the view keeps (the TX screen shows them)
 #define RADIO_DTMF_LEAD_MS	300	// DTMF contact (3.7b): key-up to its first digit, so the far receiver's squelch and tone are open
 #define RADIO_DTMF_CODE_MAX	16	// a DTMF contact's digits (CODEPLUG_DTMF_CODE_LEN)
+#define RADIO_DTMF_PICK_OFF	0xFFu	// radio_view_t.dtmf_pick: no DTMF contact, not even the channel's
 
 #if CONFIG_DMR
 #define RADIO_ALIAS_MAX		31	// talker alias characters (DMR_TA_TEXT_MAX)
@@ -545,7 +546,8 @@ typedef struct {
 	char dtmf;		// the digit sounding, 0 = none
 	char dtmf_digits[RADIO_DTMF_SHOWN + 1];	// the last digits sent in this transmission (oldest first)
 	uint16_t dtmf_sent;	// digits sent since start-up
-	uint8_t dtmf_contact;	// the DTMF contact sent at the start of each FM transmission (CONFIG_DTMF_CONTACTS; 3.7b), 0 = none
+	uint8_t dtmf_pick;	// Tools > DTMF (CONFIG_DTMF_CONTACTS; 3.7b): 0 = the channel's DTMF contact, RADIO_DTMF_PICK_OFF = none,
+				// else that contact, on every channel (radio_dtmf_contact() says which is sent)
 	bool vox_keyed;		// TX keyed by VOX
 	bool vox_on;		// VOX listens on this channel (the settings' vox, the channel, an FM channel)
 	bool rx_sleeping;	// battery save: the receiver is off for now
@@ -840,9 +842,23 @@ void radio_req_tone_burst_key(bool down);
 // A DTMF key down / up (CONFIG_DTMF; radio-features.md 3.7): digit '0'-'9', '*', '#', 'A'-'D'. Ignored unless the
 // view's dtmf_ready; the tone lasts at least RADIO_DTMF_MIN_MS. The input task sends the keypad's edges (any task)
 void radio_req_dtmf(char digit, bool down);
-// Pick the codeplug DTMF contact n to send at the start of every FM transmission, 0 = none (CONFIG_DTMF_CONTACTS;
-// radio-features.md 3.7b). A contact that is empty or has no code clears the choice. Not kept over a restart
-void radio_req_dtmf_contact(uint8_t n);
+// Tools > DTMF (CONFIG_DTMF_CONTACTS; radio-features.md 3.7b): pick = 0 sends the channel's DTMF contact,
+// RADIO_DTMF_PICK_OFF none, else codeplug DTMF contact n on every FM channel. A contact that is empty or has no code
+// goes back to the channel's. Not kept over a restart
+void radio_req_dtmf_contact(uint8_t pick);
+#if CONFIG_DTMF_CONTACTS
+// The DTMF contact whose code goes out at the next FM key-up, 0 = none: the pick, else the channel's
+static inline uint8_t radio_dtmf_contact(const radio_view_t *v)
+{
+	if (v->ch.mode != RADIO_MODE_FM || v->dtmf_pick == RADIO_DTMF_PICK_OFF) {
+		return 0;
+	}
+	if (v->dtmf_pick != 0) {
+		return v->dtmf_pick;
+	}
+	return (v->ch.contact & CODEPLUG_CONTACT_DTMF) != 0 ? (uint8_t)(v->ch.contact & CODEPLUG_CONTACT_DTMF_NUM) : 0;
+}
+#endif
 // The view's dtmf_ready as last published, cheap for the input task (false without CONFIG_DTMF)
 bool radio_dtmf_ready(void);
 // Speaker volume steps (radio-features.md 4.2): 0 (mute) .. RADIO_VOLUME_MAX, passed to hal_radio_t.volume() as a

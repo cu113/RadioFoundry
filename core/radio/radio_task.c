@@ -953,7 +953,7 @@ bool radio_dtmf_ready(void)
 // A lost key up would hold the tone until PTT is released: wait a little for room, as PTT does. Without CONFIG_DTMF
 // the radio core drops it
 void radio_req_dtmf(char digit, bool down) { post(RREQ_DTMF, (uint8_t)digit | (down ? 0x100 : 0), pdMS_TO_TICKS(50)); }
-void radio_req_dtmf_contact(uint8_t n) { post(RREQ_DTMF_CONTACT, n, pdMS_TO_TICKS(50)); }
+void radio_req_dtmf_contact(uint8_t pick) { post(RREQ_DTMF_CONTACT, pick, pdMS_TO_TICKS(50)); }
 
 void radio_req_dual(const radio_dual_ref_t ref[2], uint8_t sel)
 {

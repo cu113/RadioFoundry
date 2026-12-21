@@ -462,6 +462,10 @@ static void setup_codeplug(void)
 	chans[6].contact = 1;
 	add(7, "Last", 146580000, RADIO_MODE_FM);
 	chans[7].tot_s = 30;
+#if CONFIG_DTMF_CONTACTS
+	chans[7].contact = CODEPLUG_CONTACT_DTMF | 1u;	// its own DTMF contact, Gate
+	chans[5].contact = 1;				// a DMR contact number left on an FM channel
+#endif
 	nzones = 1;
 	memset(&zone, 0, sizeof(zone));
 	strcpy(zone.name, "Z");
@@ -5952,11 +5956,11 @@ static void test_dtmf(void)
 static void test_dtmf_contact(void)
 {
 	start();
-	CHECK(sm.view.dtmf_contact == 0);
-	req(RREQ_DTMF_CONTACT, 2);	// empty: no pick
-	CHECK(sm.view.dtmf_contact == 0);
+	CHECK(sm.view.dtmf_pick == 0 && radio_dtmf_contact(&sm.view) == 0);
+	req(RREQ_DTMF_CONTACT, 2);	// empty: back to the channel's
+	CHECK(sm.view.dtmf_pick == 0);
 	req(RREQ_DTMF_CONTACT, 1);
-	CHECK(sm.view.dtmf_contact == 1 && hw.dtmf_calls == 0);
+	CHECK(sm.view.dtmf_pick == 1 && radio_dtmf_contact(&sm.view) == 1 && hw.dtmf_calls == 0);
 	// Each key-up: nothing during the lead, then the four digits
 	for (int tx = 0; tx < 2; tx++) {
 		int first = hw.dtmf_n;
@@ -5979,7 +5983,7 @@ static void test_dtmf_contact(void)
 		run(RADIO_DTMF_MIN_MS + RADIO_POLL_MS);
 		req(RREQ_PTT, 0);
 		run(300);
-		CHECK(sm.view.state == RS_IDLE && sm.view.dtmf_contact == 1);
+		CHECK(sm.view.state == RS_IDLE && sm.view.dtmf_pick == 1);
 	}
 	// Released partway: the rest goes, and the next key-up sends the whole code
 	int first = hw.dtmf_n;
@@ -5997,7 +6001,7 @@ static void test_dtmf_contact(void)
 	// Picked during a transmission: from the next one
 	req(RREQ_DTMF_CONTACT, 3);
 	run(1000);
-	CHECK(hw.dtmf_n == first + 4 && sm.view.dtmf_contact == 3);
+	CHECK(hw.dtmf_n == first + 4 && sm.view.dtmf_pick == 3);
 	req(RREQ_PTT, 0);
 	run(300);
 	// The longest code, all sixteen
@@ -6007,9 +6011,9 @@ static void test_dtmf_contact(void)
 	CHECK(hw.dtmf_n == first + 16 && memcmp(&hw.dtmf_log[first], "0123456789ABCD*#", 16) == 0);
 	req(RREQ_PTT, 0);
 	run(300);
-	// Off: nothing at key-up
+	// Back to the channel's, which has none: nothing at key-up
 	req(RREQ_DTMF_CONTACT, 0);
-	CHECK(sm.view.dtmf_contact == 0);
+	CHECK(sm.view.dtmf_pick == 0 && radio_dtmf_contact(&sm.view) == 0);
 	first = hw.dtmf_n;
 	req(RREQ_PTT, 1);
 	run(2000);
@@ -6022,9 +6026,43 @@ static void test_dtmf_contact(void)
 	run(50);
 	req(RREQ_PTT, 1);
 	run(2000);
-	CHECK(sm.view.state == RS_TX && hw.dtmf_n == first && sm.view.dtmf_contact == 1);
+	CHECK(sm.view.state == RS_TX && hw.dtmf_n == first && sm.view.dtmf_pick == 1 && radio_dtmf_contact(&sm.view) == 0);
 	req(RREQ_PTT, 0);
 	run(300);
+
+	// The channel's own (channel 7): sent with no pick; Off sends none; a pick wins over it
+	req(RREQ_DTMF_CONTACT, 0);
+	run(5000);	// the DMR call's hang
+	req(RREQ_ZONE_POS, 6);
+	run(50);
+	CHECK(sm.view.channel_number == 7);
+	CHECK(radio_dtmf_contact(&sm.view) == 1);
+	hw.dtmf_n = 0;	// the log holds 32
+	first = hw.dtmf_n;
+	req(RREQ_PTT, 1);
+	run(RADIO_DTMF_LEAD_MS + 4 * (RADIO_DTMF_MIN_MS + RADIO_DTMF_GAP_MS) + 4 * RADIO_POLL_MS);
+	CHECK(hw.dtmf_n == first + 4 && memcmp(&hw.dtmf_log[first], "12*#", 4) == 0);
+	req(RREQ_PTT, 0);
+	run(300);
+	req(RREQ_DTMF_CONTACT, RADIO_DTMF_PICK_OFF);
+	CHECK(radio_dtmf_contact(&sm.view) == 0);
+	first = hw.dtmf_n;
+	req(RREQ_PTT, 1);
+	run(2000);
+	CHECK(hw.dtmf_n == first);
+	req(RREQ_PTT, 0);
+	run(300);
+	req(RREQ_DTMF_CONTACT, 3);
+	req(RREQ_PTT, 1);
+	run(RADIO_DTMF_LEAD_MS + 16 * (RADIO_DTMF_MIN_MS + RADIO_DTMF_GAP_MS) + 16 * RADIO_POLL_MS);
+	CHECK(hw.dtmf_n == first + 16 && hw.dtmf_log[first] == '0');
+	req(RREQ_PTT, 0);
+	run(300);
+	// A DMR contact number left on an FM channel (no top bit) is not a DTMF contact
+	req(RREQ_DTMF_CONTACT, 0);
+	req(RREQ_ZONE_POS, 4);
+	run(50);
+	CHECK(sm.view.ch.contact == 1 && radio_dtmf_contact(&sm.view) == 0);
 	req(RREQ_ZONE_POS, 0);
 	run(50);
 }
