@@ -722,6 +722,12 @@
    "group": "tools",
    "needs": []
   },
+  "dtmf": {
+   "group": "tools",
+   "needs": [
+    "DTMF_CONTACTS"
+   ]
+  },
   "hotspot": {
    "group": "tools",
    "needs": [

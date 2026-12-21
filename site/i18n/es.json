@@ -426,6 +426,7 @@
  "screen.talk_target_picker": "Destino de habla",
  "screen.talk_target_picker_vfo": "Destino de habla, VFO DMR",
  "screen.tools": "Herramientas",
+ "screen.dtmf": "DTMF",
  "screen.satellite": "Seguimiento de satélites",
  "screen.satellite_passes": "Próximos pasos de satélites",
  "screen.satellite_passes_predicting": "Calculando pasos de satélites",

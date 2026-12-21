@@ -426,6 +426,7 @@
  "screen.talk_target_picker": "Talk target",
  "screen.talk_target_picker_vfo": "Talk target, DMR VFO",
  "screen.tools": "Tools",
+ "screen.dtmf": "DTMF",
  "screen.satellite": "Satellite tracking",
  "screen.satellite_passes": "Upcoming satellite passes",
  "screen.satellite_passes_predicting": "Calculating satellite passes",
