@@ -206,6 +206,7 @@ Derived (not set by hand): `CONFIG_DMR_DATA_CORE`, the shared packet data / CSBK
 full-rate voice codec and its voice path) follows `CONFIG_P25` or `CONFIG_YSF` (VW; except on a board with `BOARD_NO_PCM` and without `BOARD_MODEM_PCM`,
 below), `CONFIG_MBE2400` (the 2400 bit/s MBE voice codec, compatible with D-STAR's voice frames,
 `docs/spec/mbe-2400.md`) the first mode that uses it (none yet: off in every firmware build, built by the host tests),
+`CONFIG_AIR_DETECT` (the mode detector, `docs/spec/air-interface.md` 6.4) the first feature that uses it (none yet, the same),
 `CONFIG_MBE` (the MBE core) `CONFIG_IMBE` or `CONFIG_MBE2400`, `CONFIG_SYNTH_LOCK` (the synthesizer lock watch,
 [radio-features.md](spec/radio-features.md) 6.2.1) `CONFIG_RX_EXT` on a board with `BOARD_SYNTH_LOCK`; a command
 line or a board's `config.mk` that sets one stops the build. `CONFIG_MBE_OPTS` (the MBE core's per-frame options,

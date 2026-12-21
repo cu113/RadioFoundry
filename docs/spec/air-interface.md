@@ -302,6 +302,47 @@ nothing (P25, NXDN) gets the plain receiver, symbol for symbol.
 
 Every standard tone is found as itself at 0.2 and at 0.4 of a level. A tone at 0.02 of a level on a clean signal is not picked. With only a CTCSS tone, no DCS code is reported; with only a DCS code and no signal under it, none either.
 
+### 6.4 The mode detector
+
+`air_detect` (`core/air/air_detect.h`) names the digital mode of a signal from a receive tap's samples, before any mode's
+engine runs. It decodes nothing, so a call's color code, NAC, RAN or DG-ID makes no difference to it.
+
+State: host tested on modeled signals only. No feature uses it, and it is in no firmware build (`CONFIG_AIR_DETECT`).
+
+| | |
+|---|---|
+| Input | the samples a soft modem gets: `air_detect_open` with the tap and the set of modes, then `air_detect_rx` |
+| Output | the first mode named, held until `air_detect_reset` (a retune, or the carrier gone) |
+| 4800 symbols/s | one soft modem whose profile holds the patterns of DMR (repeater and radio, voice and data), P25, YSF and NXDN 9600 |
+| 2400 symbols/s | a second soft modem, for NXDN 4800 |
+| One pattern is enough | 19 symbols or more: DMR, P25, YSF, and NXDN's sync word with the end of its preamble |
+| Two are needed | NXDN's 10-symbol sync word, which payload and noise also hold: two of them one to four frames apart, within half a symbol |
+| FM | not named: a carrier with no mode after the time a sync takes to come (below) |
+| Not named | DMR's dual slot direct mode: its four patterns don't fit `AIR_SYNCS_MAX` beside the others |
+| Receive filter | the short one for every mode at 4800 symbols/s. The integrate and dump over a symbol lost half of NXDN's calls on a clean signal. At 2400 symbols/s, NXDN's own where the board has it (`AIR_SOFTMODEM_NXDN_RX`) |
+
+**Modeled signals** (`airDetectTest measure`): each mode's sync patterns and frame timing around random payload, on an FM carrier up to
+500 Hz off, noise at the IF (11 kHz), a discriminator and an 8 kHz tap flat to 3.2 kHz. The time from the start of the
+signal to the name, median / 95 % / longest of 100 calls, in ms. C/N 9 dB is a weak signal. With NXDN's filter:
+
+| Signal | From its start, 25 dB | From its start, 9 dB | Joined during the call, 25 dB | Joined during the call, 9 dB |
+|---|---|---|---|---|
+| DMR repeater, the other slot idle | 20 / 20 / 20 | 20 / 52 / 80 | 32 / 60 / 68 | 32 / 124 / 208 |
+| DMR repeater, voice on both slots | 20 / 20 / 20 | 20 / 80 / 140 | 124 / 284 / 328 | 112 / 368 / 484 |
+| DMR simplex | 20 / 20 / 20 | 20 / 80 / 140 | 180 / 356 / 368 | 244 / 684 / 724 |
+| P25 | 8 / 8 / 8 | 8 / 92 / 272 | 96 / 184 / 184 | 112 / 324 / 524 |
+| NXDN 4800 | 100 / 100 / 180 | 100 / 180 / 260 | 136 / 172 / 176 | 140 / 216 / 264 |
+| NXDN 9600 | 48 / 52 / 52 | 88 / 212 / 372 | 72 / 88 / 88 | 84 / 188 / 516 |
+| YSF | 20 / 20 / 20 | 20 / 20 / 20 | 64 / 104 / 108 | 60 / 108 / 184 |
+
+- With 12 and 7 dB too: 5598 of 5600 calls named within 1.5 s, none as another mode.
+- No mode was named in 450 s each, at 20 and at 7 dB, of an empty channel, an unmodulated carrier, FM voice, FM voice with
+  a CTCSS tone, 1200 baud AFSK and a 1 kHz tone, nor in the same time of each signal above with its own mode left out of
+  the set.
+- Without NXDN's filter, NXDN 4800 is slower on a weak signal: at 9 dB a median of about 350 ms, some calls past 1 s and 2 of 100 not named in 1.5 s.
+- Size: 772 bytes of code beside the soft modem and 1088 bytes of state (Cortex-M4). Its load on a radio isn't measured.
+- On a board, add the tap's own delay (a copy that comes in 32 ms halves) and the time the mode's engine takes to join.
+
 ## 7. The session
 
 `air_session` runs one mode on one provider. Two tasks use it:
@@ -370,6 +411,7 @@ samples, for bench tests ([debuglink.md](debuglink.md)). Off by default. While t
 | `tests/host/fecTest.c` | the shared codes against the standard's matrices |
 | `tests/host/airFramerTest.c` | sync search, levels, head hook, pieces, history, coasting, transmit packing |
 | `tests/host/airSoftmodemTest.c` | the soft modem on a modeled tap: every tap phase, 8 to 48 kHz, scale and offset errors, noise, other pulse shapes, a P25 call end to end; the same output with the gate and with every sample fitted |
+| `tests/host/airDetectTest.c` | the mode detector on modeled signals of every mode, from the start and during a call, on an empty channel and on FM; with NXDN's filter and without |
 | `tests/host/airTapTest.c` | `air_tap` on a modeled slope tap at 16 kHz (band-limited, differentiated, offset, discriminator and tap noise): P25 and NXDN 4800 symbol error rates, P25 with a slope tap's wander under 150 Hz, a P25 call through the framer, the fit, open, close, restart, a hole in the samples, the lock, a tap of the wrong polarity. Transmit: a P25 stream received back without errors, event order and times, a delayed path (`tx_delay_us`), settling symbols (`tx_settle_ms`), a failing path (`tx_failed`), an underrun |
 | `tests/host/fxpTest.c` | the shared fixed-point kernels against wide arithmetic |
 | `tests/host/p25EngineTest.c` | the session under two P25 engines on made-up providers |

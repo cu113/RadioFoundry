@@ -345,14 +345,17 @@ CONFIG_YSF ?= $(CONFIG_DMR)
 # Derived, never set by hand (a command line or a board's config.mk that sets one stops the build): AIR the air
 # interface, on with any air-framed mode (P25, NXDN, YSF); IMBE the full-rate voice codec and its voice path, with P25 or YSF (VW); MBE2400 the 2400
 # bit/s MBE voice codec (core/mbe/mbe2400*, docs/spec/mbe-2400.md), compatible with D-STAR's voice frames, with the
-# first mode that uses it (none yet; the host tests build it); MBE the MBE core, with IMBE or MBE2400
-$(foreach f,AIR IMBE MBE2400 MBE SYNTH_LOCK,$(if $(filter-out undefined,$(origin CONFIG_$(f))),$(error CONFIG_$(f) is derived \
+# first mode that uses it (none yet; the host tests build it); MBE the MBE core, with IMBE or MBE2400;
+# AIR_DETECT the mode detector (core/air/air_detect.h, docs/spec/air-interface.md 6.4), with the first feature that uses
+# it (none yet; the host tests build it)
+$(foreach f,AIR AIR_DETECT IMBE MBE2400 MBE SYNTH_LOCK,$(if $(filter-out undefined,$(origin CONFIG_$(f))),$(error CONFIG_$(f) is derived \
 	from CONFIG_P25, CONFIG_NXDN and CONFIG_YSF ($(origin CONFIG_$(f))): set those instead)))
 CONFIG_AIR := $(if $(filter y,$(CONFIG_P25) $(CONFIG_NXDN) $(CONFIG_YSF)),y,n)
 # A board with no PCM path from the MCU to its speaker (BOARD_NO_PCM := y in its config.mk) has nothing to play the
 # codec's audio on: P25 and YSF VW receive and show calls there, without the codec. Unless its DMR modem carries the
 # microphone and the speaker as PCM (BOARD_MODEM_PCM := y, hal_dmr_modem_t.pcm_start): P25 and VW voice run on that
 CONFIG_IMBE := $(if $(filter y,$(BOARD_NO_PCM)),$(if $(filter y,$(BOARD_MODEM_PCM)),$(if $(filter y,$(CONFIG_P25) $(CONFIG_YSF)),y,n),n),$(if $(filter y,$(CONFIG_P25) $(CONFIG_YSF)),y,n))
+CONFIG_AIR_DETECT := n
 CONFIG_MBE2400 := n
 CONFIG_MBE := $(if $(filter y,$(CONFIG_IMBE) $(CONFIG_MBE2400)),y,n)
 # the soft modem's adaptive receive options (air_profile_t.rx_opts, docs/spec/air-interface.md 6.3): an equalizer and

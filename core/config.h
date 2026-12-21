@@ -424,6 +424,11 @@
 #ifndef CONFIG_AIR_RX_ADAPT
 #define CONFIG_AIR_RX_ADAPT		0
 #endif
+// AIR_DETECT: the mode detector (core/air/air_detect.h, docs/spec/air-interface.md 6.4). Nothing in the firmware uses it
+// yet: only the host tests build it
+#ifndef CONFIG_AIR_DETECT
+#define CONFIG_AIR_DETECT		0
+#endif
 #ifndef CONFIG_IMBE
 #define CONFIG_IMBE			(CONFIG_P25 || CONFIG_YSF)
 #endif
