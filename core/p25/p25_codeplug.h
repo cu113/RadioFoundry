@@ -27,10 +27,13 @@
 // A conventional channel's parameter block (2)
 #define P25_CP_CONV_LEN		5u
 enum { P25_SQUELCH_NORMAL, P25_SQUELCH_SELECTIVE };
+#define P25_CP_CONV_SQUELCH	0x03u	// byte 0: the squelch
+#define P25_CP_CONV_RPT_CHECK	0x04u	// byte 0: PTT checks for the repeater first (2.3)
 typedef struct {
 	uint16_t rx_nac;	// P25_NAC_ANY: every NAC
 	uint16_t tx_nac;
 	uint8_t squelch;	// P25_SQUELCH_*
+	bool rpt_check;		// PTT checks for the repeater before the talk permit (docs/spec/p25.md 7.5)
 } p25_conv_t;
 
 // Decode len bytes of a block (a short one, or none, takes the defaults); never fails: a value out of range is read as

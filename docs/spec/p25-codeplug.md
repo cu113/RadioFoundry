@@ -31,7 +31,7 @@ The tag ([channel-modes.md](channel-modes.md) 2): no system, flag bit 0 transmit
 
 | Offset | Size | Field |
 |---|---|---|
-| 0 | 1 | Bits 0-1 squelch: 0 normal (every call of the RX NAC), 1 selective (2.1); 2 and 3 read as normal. Bits 2-7: 0 |
+| 0 | 1 | Bits 0-1 squelch: 0 normal (every call of the RX NAC), 1 selective (2.1); 2 and 3 read as normal. Bit 2 repeater check: PTT waits for the repeater's answer before the talk permit ([p25.md](p25.md) 7.5). Bits 3-7: 0 |
 | 1 | 2 | RX NAC: bit 15 set = bits 11-0 hold the NAC, 0xF7E = any NAC; clear = 0x293. Bits 12-14: 0 |
 | 3 | 2 | TX NAC: the same encoding; clear = the RX NAC, 0x293 when the RX NAC is any |
 
