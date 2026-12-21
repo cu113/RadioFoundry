@@ -180,6 +180,18 @@ static const flow_t flows[] = {
 	{ "Q YSF: tile 3 is Rooms", "dlmode:ysf", "quick 3", "screen=rooms shows=Refresh shows=Node hides=DG-ID", 2, false },
 	{ "T YSF: 0 in Tools is Rooms", "dlmode:ysf", "ok 6 0", "screen=rooms shows=Node", 3, false },
 	{ "H YSF: # on Home is Rooms", "dlmode:ysf", "ctx", "screen=rooms shows=Node", 1, false },
+#if CONFIG_DTMF_CONTACTS
+	// DTMF contacts (radio-features.md 3.7b): the last tool; Channel's (the default), Off, then the contacts. OK picks
+	// one; OK on it again goes back to Channel's
+	{ "T DTMF: the last tool lists the contacts", "", "ok 6 up ok",
+	  "screen=dtmf shows=Channel's shows=Off shows=Gate shows=1234 shows=Phone_patch", 4, false },
+	{ "T DTMF: OK picks a contact", "ok 6 up ok", "down down ok", "screen=dtmf shows=On_1234 toast=Code_sent_on_every_FM_PTT", 3, false },
+	{ "T DTMF: the strip on Home says DTMF", "dlmode:fm ok 6 up ok down down ok", "back back back", "screen=home shows=DTMF", 3, false },
+	{ "T DTMF: Tools names the contact picked", "dlmode:fm ok 6 up ok down down ok back back", "6 up", "screen=tools shows=Gate", 2, false },
+	{ "T DTMF: OK again goes back to Channel's", "ok 6 up ok down down ok", "ok",
+	  "screen=dtmf hides=On_1234 toast=Channel's_DTMF_contact", 1, false },
+	{ "T DTMF: Off", "dlmode:fm ok 6 up ok down down ok", "up ok back back back wait:5000", "screen=home hides=DTMF", 5, false },
+#endif
 	// The DG-IDs: quick settings tile 8 (Width's place) sends; tile 2 (the squelch's, which doesn't gate YSF) hears
 	// (00: every DG-ID, so a gateway's answer on another one still plays); a channel's for now. Tiles 5 and 6 are
 	// empty on a channel (Monitor and VOX are FM's)
@@ -388,6 +400,11 @@ static const flow_t flows[] = {
 	{ "1 USB serial again: no word", "usbnet:on", "usbnet:off", "hides=IP", 0, false },
 	{ "1 USB network: the PC brings the link up, the arrows appear", "usbnet:on", "usbnet:up", "markafter=IP", 0, false },
 	{ "1 USB network: the link goes down, the arrows go", "usbnet:up", "usbnet:on", "shows=IP nomarkafter=IP", 0, false },
+	// A FOTA update (docs/spec/fota.md 9): a toast on each step; a transfer that stops stops showing
+	{ "1 FOTA: the part received", "", "fota:42", "screen=home toast=Receiving_update_42%", 0, false },
+	{ "1 FOTA: verifying", "fota:100", "fota:verify", "toast=Verifying_update", 0, false },
+	{ "1 FOTA: the restart to install", "fota:verify", "fota:install", "toast=Restarting_to_install", 0, false },
+	{ "1 FOTA: a transfer that stops", "fota:42", "wait:3000", "toast=none", 0, false },
 	{ "1 USB network: SCAN wins the strip's word", "usbnet:on", "ok 6 1", "scanning=1 shows=SCAN hides=IP", 3, false },
 	{ "1 USB network from Tools: IP", "", "ok 6 4 ok", "usbnet=1 shows=IP", 4, false },
 	{ "2 zone 2 positions away", "", "ok 4 down down ok", "zone=2 screen=home", 5, false },

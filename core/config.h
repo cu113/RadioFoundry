@@ -281,6 +281,9 @@
 #ifndef CONFIG_DTMF
 #define CONFIG_DTMF			CONFIG_FM
 #endif
+#ifndef CONFIG_DTMF_CONTACTS
+#define CONFIG_DTMF_CONTACTS		CONFIG_DTMF
+#endif
 #ifndef CONFIG_VOX
 #define CONFIG_VOX			CONFIG_FM
 #endif
@@ -307,6 +310,13 @@
 #endif
 #ifndef CONFIG_BT_HOSTLINK
 #define CONFIG_BT_HOSTLINK		0
+#endif
+// FOTA updates and their unsigned development path (docs/spec/fota.md)
+#ifndef CONFIG_FOTA
+#define CONFIG_FOTA			0
+#endif
+#ifndef CONFIG_FOTA_UNSIGNED
+#define CONFIG_FOTA_UNSIGNED		0
 #endif
 // The BT01 speaker microphone over Bluetooth (docs/spec/bluetooth.md 8)
 #ifndef CONFIG_BT01
@@ -621,6 +631,12 @@
 #if CONFIG_BT_AUDIO && !CONFIG_BT
 #error "CONFIG_BT_AUDIO needs CONFIG_BT"
 #endif
+#if CONFIG_FOTA && !CONFIG_DEBUGLINK
+#error "CONFIG_FOTA needs CONFIG_DEBUGLINK"
+#endif
+#if CONFIG_FOTA_UNSIGNED && !CONFIG_FOTA
+#error "CONFIG_FOTA_UNSIGNED needs CONFIG_FOTA"
+#endif
 #if CONFIG_BT_HOSTLINK && !(CONFIG_BT && CONFIG_HOSTLINK)
 #error "CONFIG_BT_HOSTLINK needs CONFIG_BT and CONFIG_HOSTLINK"
 #endif
@@ -632,6 +648,9 @@
 #endif
 #if (CONFIG_FM_TX_TONES || CONFIG_DTMF || CONFIG_VOX || CONFIG_BATTERY_SAVE || CONFIG_AM_RX) && !CONFIG_FM
 #error "an FM feature is on without CONFIG_FM"
+#endif
+#if CONFIG_DTMF_CONTACTS && !CONFIG_DTMF
+#error "CONFIG_DTMF_CONTACTS needs CONFIG_DTMF"
 #endif
 #if CONFIG_AUDIO_PROBE && !(CONFIG_DEBUGLINK && CONFIG_DMR)
 #error "CONFIG_AUDIO_PROBE needs CONFIG_DEBUGLINK and CONFIG_DMR"

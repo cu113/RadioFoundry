@@ -376,6 +376,7 @@ export function channelForm(m, t, { features = null } = {}) {
 		fm({ ...chk("vox", "editor.col.vox"), disabled: noTx }),
 		fm({ ...chk("toneBurst", "editor.col.tone_burst"), disabled: noTx }),
 		fm(chk("mdcDos", "editor.col.mdc_dos")),
+		fm({ ...sel("dtmf", "editor.col.dtmf_contact", () => refOptions(m.dtmfContacts, t)), disabled: noTx }),
 		dmr({ group: t("editor.form.digital") }),
 		dmr(sel("colorCode", "editor.col.cc", () => [...Array(16).keys()].map((n) => [n, String(n)]))),
 		dmr(sel("timeslot", "editor.col.ts", () => [[1, "1"], [2, "2"]])),

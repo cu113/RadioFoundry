@@ -160,6 +160,9 @@ typedef enum { RADIO_BATT_OK, RADIO_BATT_LOW, RADIO_BATT_CRITICAL } radio_batt_t
 #define RADIO_DTMF_MIN_MS	100	// shortest tone: a quick tap still decodes
 #define RADIO_DTMF_GAP_MS	60	// shortest pause between two digits: the same digit twice decodes as two
 #define RADIO_DTMF_SHOWN	8	// digits of this transmission the view keeps (the TX screen shows them)
+#define RADIO_DTMF_LEAD_MS	300	// DTMF contact (3.7b): key-up to its first digit, so the far receiver's squelch and tone are open
+#define RADIO_DTMF_CODE_MAX	16	// a DTMF contact's digits (CODEPLUG_DTMF_CODE_LEN)
+#define RADIO_DTMF_PICK_OFF	0xFFu	// radio_view_t.dtmf_pick: no DTMF contact, not even the channel's
 
 #if CONFIG_DMR
 #define RADIO_ALIAS_MAX		31	// talker alias characters (DMR_TA_TEXT_MAX)
@@ -474,6 +477,9 @@ typedef struct {
 typedef struct {
 	radio_state_t state;
 	uint8_t tx_deny;	// tx_deny_t, while RS_TX_DENIED
+	// The tx_deny_t a PTT on the channel would get now (TXDENY_NONE: it would key), kept current without keying, so a
+	// host tool checks a frequency before it plans a transmission there
+	uint8_t tx_check;
 	// Why the channel can't send DMR data now (tx_deny_t, TXDENY_NONE: it can), asked before a send so the user sees
 	// the reason instead of a send that never went: data_deny for signaling (radio check, call alert), packet_deny for
 	// packet data (text, positions), which the channel's encryption can also hold back
@@ -540,6 +546,8 @@ typedef struct {
 	char dtmf;		// the digit sounding, 0 = none
 	char dtmf_digits[RADIO_DTMF_SHOWN + 1];	// the last digits sent in this transmission (oldest first)
 	uint16_t dtmf_sent;	// digits sent since start-up
+	uint8_t dtmf_pick;	// Tools > DTMF (CONFIG_DTMF_CONTACTS; 3.7b): 0 = the channel's DTMF contact, RADIO_DTMF_PICK_OFF = none,
+				// else that contact, on every channel (radio_dtmf_contact() says which is sent)
 	bool vox_keyed;		// TX keyed by VOX
 	bool vox_on;		// VOX listens on this channel (the settings' vox, the channel, an FM channel)
 	bool rx_sleeping;	// battery save: the receiver is off for now
@@ -612,9 +620,14 @@ typedef struct {
 #define RADIO_TONE_RX		0x02u
 #define RADIO_TONE_BOTH		(RADIO_TONE_TX | RADIO_TONE_RX)
 
+// The locks of the services any task calls. Before board_init: a task it creates (the GPS driver's) that was inside a
+// service without the lock would leave through the unlock
+void radio_core_locks(void);
 void radio_core_start(void);
 // A consistent copy of the current state
 void radio_get_view(radio_view_t *v);
+// The battery monitor's level is low or critical (any task, without copying the view); false before the radio task runs
+bool radio_battery_low(void);
 // The current channel settings, with nominal satellite frequencies when Doppler tracking is active
 void radio_get_channel_profile(channel_t *ch);
 #if CONFIG_SATELLITE_TLE
@@ -829,6 +842,23 @@ void radio_req_tone_burst_key(bool down);
 // A DTMF key down / up (CONFIG_DTMF; radio-features.md 3.7): digit '0'-'9', '*', '#', 'A'-'D'. Ignored unless the
 // view's dtmf_ready; the tone lasts at least RADIO_DTMF_MIN_MS. The input task sends the keypad's edges (any task)
 void radio_req_dtmf(char digit, bool down);
+// Tools > DTMF (CONFIG_DTMF_CONTACTS; radio-features.md 3.7b): pick = 0 sends the channel's DTMF contact,
+// RADIO_DTMF_PICK_OFF none, else codeplug DTMF contact n on every FM channel. A contact that is empty or has no code
+// goes back to the channel's. Not kept over a restart
+void radio_req_dtmf_contact(uint8_t pick);
+#if CONFIG_DTMF_CONTACTS
+// The DTMF contact whose code goes out at the next FM key-up, 0 = none: the pick, else the channel's
+static inline uint8_t radio_dtmf_contact(const radio_view_t *v)
+{
+	if (v->ch.mode != RADIO_MODE_FM || v->dtmf_pick == RADIO_DTMF_PICK_OFF) {
+		return 0;
+	}
+	if (v->dtmf_pick != 0) {
+		return v->dtmf_pick;
+	}
+	return (v->ch.contact & CODEPLUG_CONTACT_DTMF) != 0 ? (uint8_t)(v->ch.contact & CODEPLUG_CONTACT_DTMF_NUM) : 0;
+}
+#endif
 // The view's dtmf_ready as last published, cheap for the input task (false without CONFIG_DTMF)
 bool radio_dtmf_ready(void);
 // Speaker volume steps (radio-features.md 4.2): 0 (mute) .. RADIO_VOLUME_MAX, passed to hal_radio_t.volume() as a
@@ -892,6 +922,8 @@ void radio_get_settings(radio_settings_t *s);
 void radio_get_sfr_settings(uint8_t *rx, uint8_t *cwid);
 // view.power_off without copying the view (the housekeeping task polls it)
 bool radio_power_off_wanted(void);
+// A transmission runs (radio_get_view's state, without the copy)
+bool radio_transmitting(void);
 // Switching off: the radio core sends what has to go out first (the ARS deregistration). radio_power_off_busy() is
 // true until that is done; the caller gives up after a few seconds (gotcha 7.4)
 void radio_req_power_off(void);

@@ -490,8 +490,14 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 		int bh = f->ascent - 2 < 5 ? 5 : f->ascent - 2;
 		int bw = bh * 2;
 		if (!s->no_battery) {
+			// Charging: a longer battery, so the bolt through it leaves the level readable on both sides
+			if (RFOUNDRY_CHARGE && s->charging)
+				bw = bh * 5 / 2;
 			rx -= bw + 2;
-			gfx_icon_battery(rx, ty + f->ascent - bh, bw, bh, s->battery_pct, sfg, bc);
+			if (RFOUNDRY_CHARGE && s->charging)
+				gfx_icon_battery_charging(rx, ty + f->ascent - bh, bw, bh, s->battery_pct, sfg, bc, sbg);
+			else
+				gfx_icon_battery(rx, ty + f->ascent - bh, bw, bh, s->battery_pct, sfg, bc);
 		}
 		int sw = bh + 4;
 		rx -= sw + f->w / 2;
@@ -561,6 +567,11 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 		lx = gfx_text(f, lx + f->w, ty, ui_split_word(v->split), swarn);
 	else if (v->monitor && !v->aprs_tx && strip_fits(f, lx, rx, "MON"))
 		lx = gfx_text(f, lx + f->w, ty, "MON", swarn);
+#if CONFIG_DTMF_CONTACTS
+	// A DTMF contact goes out at each PTT on this channel (Tools > DTMF or the channel's; radio-features.md 3.7b)
+	else if (radio_dtmf_contact(v) != 0 && !v->aprs_tx && strip_fits(f, lx, rx, "DTMF"))
+		lx = gfx_text(f, lx + f->w, ty, "DTMF", swarn);
+#endif
 #if CONFIG_USB_NETWORK && CONFIG_HOSTLINK
 	// USB as a network adapter (Tools > USB network): the serial tools are off. IP, and once the PC has the link up an
 	// up and a down arrow right after it, as a phone shows its data link. The arrows stand close, each head beside the

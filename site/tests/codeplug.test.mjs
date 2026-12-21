@@ -225,6 +225,34 @@ test("a channel's Accept invalid CRC is bits 5-4 of byte 0x2A = 2; 0xFF and 0xBF
 	assert.equal(encodeChannel(c, on.slice())[0x2A], 0x8F);
 });
 
+test("an FM channel's DTMF contact is its TX contact field with the top bit set (7.3.3)", () => {
+	const m = empty();
+	const gate = { number: null, name: "Gate", code: "12*#" };
+	m.dtmfContacts.push(gate);
+	m.channels.push(newChannel({ name: "Gate", rxHz: 146520000, txHz: 146520000, dtmf: gate }),
+		newChannel({ name: "Stale", rxHz: 146550000, txHz: 146550000, contact: 7 }),
+		newChannel({ name: "DMR", rxHz: 438500000, txHz: 438500000, mode: "dmr", dtmf: gate }));
+	encode(m);	// numbers the records
+	const r = encodeChannel({ ...m.channels[0], dtmf: 1 }, blankChannel());
+	assert.equal(r[0x2E] | (r[0x2F] << 8), 0x8001);
+	const back = decodeChannel(r);
+	assert.equal(back.dtmf, 1);
+	assert.equal(back.contact, 0);
+	// a DMR contact number left on an FM channel is not a DTMF contact, and is kept as read
+	const stale = decodeChannel(encodeChannel({ ...m.channels[1], contact: 7 }, blankChannel()));
+	assert.equal(stale.dtmf, 0);
+	assert.equal(stale.contact, 7);
+	// a DMR channel never writes one
+	const d = encodeChannel({ ...m.channels[2], dtmf: 1, contact: 0 }, blankChannel());
+	assert.equal(d[0x2E] | (d[0x2F] << 8), 0);
+	// through the model: the reference, and deleting the contact clears it
+	const m2 = decode(encode(m));
+	assert.equal(m2.channels[0].dtmf, m2.dtmfContacts[0]);
+	remove(m2, "dtmfContacts", [m2.dtmfContacts[0]]);
+	assert.equal(m2.channels[0].dtmf, null);
+	assert.equal(decode(encode(m2)).channels[0].dtmf, null);
+});
+
 test("an edit rewrites only what changed", () => {
 	const img = encode(rich());
 	const m = decode(img);

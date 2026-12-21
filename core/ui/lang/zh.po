@@ -94,7 +94,7 @@ msgctxt "ABOUT_VALUE_HWOPT_UNSET"
 msgid "not set"
 msgstr "未设置"
 
-#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_bt.c core/ui/ui_menus.c core/ui/ui_satellite.c core/ui/ui_screens.c
+#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_bt.c core/ui/ui_dtmf.c core/ui/ui_menus.c core/ui/ui_satellite.c core/ui/ui_screens.c
 msgctxt "VALUE_OFF"
 msgid "Off"
 msgstr "关"
@@ -770,6 +770,21 @@ msgid "%: charge soon"
 msgstr "%：请尽快充电"
 
 #: core/ui/ui_app.c
+msgctxt "FOTA_TOAST_RECEIVING"
+msgid "{Receiving update|Receiving}"
+msgstr "{正在接收更新|接收更新}"
+
+#: core/ui/ui_app.c
+msgctxt "FOTA_TOAST_VERIFYING"
+msgid "{Verifying update|Verifying}"
+msgstr "{正在检查更新|检查更新}"
+
+#: core/ui/ui_app.c
+msgctxt "FOTA_TOAST_RESTARTING"
+msgid "{Restarting to install|Restarting}"
+msgstr "{正在重启更新|重启更新}"
+
+#: core/ui/ui_app.c
 msgctxt "TRUNK_TOAST_BACK_ON"
 msgid "Back on "
 msgstr "已回到 "
@@ -814,7 +829,7 @@ msgctxt "VALUE_30_MIN"
 msgid "30 min"
 msgstr "30 分钟"
 
-#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_rooms.c core/ui/ui_screens.c
+#: core/ui/ui_aprs.c core/ui/ui_dtmf.c core/ui/ui_menus.c core/ui/ui_rooms.c core/ui/ui_screens.c
 msgctxt "VALUE_NONE"
 msgid "None"
 msgstr "无"
@@ -999,7 +1014,7 @@ msgctxt "APRS_LABEL_NMEA_ON_USB"
 msgid "NMEA on USB"
 msgstr "USB NMEA"
 
-#: core/ui/ui_aprs.c core/ui/ui_bt.c core/ui/ui_menus.c core/ui/ui_screens.c
+#: core/ui/ui_aprs.c core/ui/ui_bt.c core/ui/ui_dtmf.c core/ui/ui_menus.c core/ui/ui_screens.c
 msgctxt "VALUE_ON"
 msgid "On"
 msgstr "开"
@@ -1339,7 +1354,7 @@ msgctxt "BT_TITLE_PAIRED"
 msgid "Paired Devices"
 msgstr "已配对设备"
 
-#: core/ui/ui_bt.c core/ui/ui_dual.c core/ui/ui_menus.c
+#: core/ui/ui_bt.c core/ui/ui_dtmf.c core/ui/ui_dual.c core/ui/ui_menus.c
 msgctxt "HINT_OK_PICK_BACK"
 msgid "OK pick  Back"
 msgstr "OK 选  返回"
@@ -1448,6 +1463,31 @@ msgstr "Bluetooth配对"
 msgctxt "BT_HINT_OK_CHOOSE_BACK_NO"
 msgid "OK choose  Back no"
 msgstr "OK 选  返回否"
+
+#: core/ui/ui_dtmf.c
+msgctxt "DTMF_ROW_CHANNEL"
+msgid "Channel's"
+msgstr "信道设定"
+
+#: core/ui/ui_dtmf.c
+msgctxt "DTMF_TOAST_CHANNEL"
+msgid "Channel's DTMF contact"
+msgstr "使用信道的 DTMF 联系人"
+
+#: core/ui/ui_dtmf.c
+msgctxt "DTMF_TOAST_OFF"
+msgid "DTMF code off"
+msgstr "DTMF 代码已关闭"
+
+#: core/ui/ui_dtmf.c
+msgctxt "DTMF_TOAST_ON"
+msgid "Code sent on every FM PTT"
+msgstr "每次 FM 发射都发送代码"
+
+#: core/ui/ui_dtmf.c
+msgctxt "DTMF_BODY_EMPTY"
+msgid "No DTMF contacts in the codeplug."
+msgstr "写频文件中没有 DTMF 联系人。"
 
 #: core/ui/ui_dual.c core/ui/ui_screens.c
 msgctxt "HOME_CHIP_AIR_BAND_AM"

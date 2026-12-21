@@ -194,6 +194,7 @@ typedef enum {
 	RREQ_VOLUME_OVERRIDE,	// arg: the step over the knob, -1 = back to the knob
 	RREQ_VFO_COPY,		// the channel's settings into the VFO, and open it (CONFIG_VFO); no-op in the VFO
 	RREQ_DTMF,		// arg: the digit (ASCII) in bits 7:0, bit 8 = key down (0 = up)
+	RREQ_DTMF_CONTACT,	// arg: radio_view_t.dtmf_pick, Tools > DTMF (CONFIG_DTMF_CONTACTS)
 	RREQ_DUAL,		// dual watch (CONFIG_DUAL_WATCH): arg channel A, arg2 channel B, radio_dual_arg()
 	RREQ_RETUNE,		// tune the current frequency again (the reference trim changed: radio/ref_trim.h)
 	RREQ_VFO_TX,		// arg: the VFO's TX Hz, 0 = simplex (its RX frequency)
@@ -470,6 +471,8 @@ typedef struct {
 	uint8_t roger_n, roger_i;	// its steps and the one sounding
 	bool roger_lead;		// the tone running is the start tone on air (PTT is down): it ends with the microphone live
 	beep_seg_t roger_seg[SIG_STEPS];
+#else
+	bool roger_second;		// the roger beep's second tone sounds
 #endif
 #endif
 #if CONFIG_SIG_TONES
@@ -482,6 +485,11 @@ typedef struct {
 	bool dtmf_next_held;		// ... its key is still down
 	uint32_t dtmf_on_ms;		// the digit sounding started
 	uint32_t dtmf_off_ms;		// the last digit ended
+	uint32_t dtmf_ready_ms;		// dtmf_ready last became true (a DTMF contact's lead counts from here)
+#if CONFIG_DTMF_CONTACTS
+	char dtmf_code[RADIO_DTMF_CODE_MAX + 1];	// this transmission's DTMF contact's code, "" = none
+	uint8_t dtmf_code_i;		// its next digit in this transmission; past the end once all were sent
+#endif
 #endif
 #if CONFIG_SUBTONE
 	uint32_t tail_ms;		// sub-audio tail start (hal_radio_t.tx_tail), 0 = none

@@ -47,6 +47,7 @@ typedef enum {
 	SCR_SATELLITE_TEXT,		// one 69-character TLE line
 	SCR_SIG_CHAIN,			// Settings > Signaling tones: one event's five steps (arg = sig_event_t)
 	SCR_ROOMS, SCR_ROOM_LIST,	// Rooms (CONFIG_YSF, ui_rooms.c): the node and room; a page of rooms
+	SCR_DTMF,			// Tools > DTMF (CONFIG_DTMF_CONTACTS, ui_dtmf.c): the DTMF contact sent at each FM PTT
 	// Settings > Connections > Bluetooth (UI_BT, ui_bt.c): the page, a search's devices, the paired devices, one,
 	// and the question for a device that linked unasked
 	SCR_BT, SCR_BT_FOUND, SCR_BT_PAIRED, SCR_BT_DEVICE, SCR_BT_ASK, SCR_BT_FORGET_ALL,
@@ -142,7 +143,7 @@ typedef struct {
 // Rooms (ui_rooms.c): open its page, or say it needs a YSF channel
 void ui_rooms_open(void);
 #endif
-#if CONFIG_CHANNEL_EDIT
+#if CONFIG_CHANNEL_EDIT || UI_BT
 // Text entry for another screen's field: target holds max characters; done runs once the text is kept
 void ui_menus_text(char *target, uint8_t max, void (*done)(void));
 #endif

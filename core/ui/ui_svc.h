@@ -226,6 +226,9 @@ void ui_svc_vibrate(uint8_t vibe);
 void ui_svc_ptt_block(bool blocked);
 // Keys locked: DTMF keys send nothing during FM TX (radio-features.md 3.7). Weak no-op without the input layer
 void ui_svc_dtmf_block(bool blocked);
+// Tools > DTMF (CONFIG_DTMF_CONTACTS; radio-features.md 3.7b): radio_view_t.dtmf_pick (0 the channel's DTMF contact,
+// RADIO_DTMF_PICK_OFF none, else that contact). Weak no-op without the radio core
+void ui_svc_dtmf_contact(uint8_t pick);
 // Keys locked with Settings > Key lock > Knob when locked Off: the radio holds its level and ignores the volume knob; false
 // follows the knob again. Weak no-op without the radio core
 void ui_svc_volume_hold(bool hold);
@@ -269,6 +272,12 @@ typedef struct {
 	uint32_t utc_hms;	// hhmmss, 0xFFFFFFFF unknown
 } ui_position_t;
 bool ui_svc_position(ui_position_t *out);	// false: no GPS on this radio (or off)
+#if CONFIG_FOTA
+// A FOTA update in progress (docs/spec/fota.md 9), for the toast: UI_FOTA_*, *pct the part received, *step a count that
+// moves with each chunk or verify step
+enum { UI_FOTA_NONE, UI_FOTA_RECEIVING, UI_FOTA_VERIFYING, UI_FOTA_INSTALLING };
+uint8_t ui_svc_fota(uint8_t *pct, uint32_t *step);
+#endif
 #if CONFIG_GPS && CONFIG_POSITION && CONFIG_SATELLITE_TLE
 bool ui_svc_position_save_gps(void);	// save the current fresh board fix as the fixed-position fallback
 #endif

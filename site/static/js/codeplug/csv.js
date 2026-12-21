@@ -314,6 +314,7 @@ export const TABLES = {
 			ref("TX Contact", "contact", "contacts", ["Contact"]),
 			ref("RX Group List", "rxList", "rxLists", ["Group List", "RX List"]),
 			ref("APRS", "aprs", "aprs", ["APRS Configuration"]),
+			ref("DTMF Contact", "dtmf", "dtmfContacts", ["DTMF"]),
 			c("DMR ID", "dmrId", asId, (r) => r.dmrId || "", ["Channel DMR ID"]),
 			c("RX Only", "rxOnly", asBool, (r) => yesNo(r.rxOnly)),
 			c("All Skip", "allSkip", asBool, (r) => yesNo(r.allSkip), ["Scan Skip"]),

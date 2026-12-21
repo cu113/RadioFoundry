@@ -92,7 +92,7 @@ msgctxt "ABOUT_VALUE_HWOPT_UNSET"
 msgid "not set"
 msgstr "non impostato"
 
-#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_bt.c core/ui/ui_menus.c core/ui/ui_satellite.c core/ui/ui_screens.c
+#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_bt.c core/ui/ui_dtmf.c core/ui/ui_menus.c core/ui/ui_satellite.c core/ui/ui_screens.c
 msgctxt "VALUE_OFF"
 msgid "Off"
 msgstr "No"
@@ -768,6 +768,21 @@ msgid "%: charge soon"
 msgstr "%: ricarica presto"
 
 #: core/ui/ui_app.c
+msgctxt "FOTA_TOAST_RECEIVING"
+msgid "{Receiving update|Receiving}"
+msgstr "{Ricezione aggiornamento|Ricezione}"
+
+#: core/ui/ui_app.c
+msgctxt "FOTA_TOAST_VERIFYING"
+msgid "{Verifying update|Verifying}"
+msgstr "{Verifica aggiornamento|Verifica}"
+
+#: core/ui/ui_app.c
+msgctxt "FOTA_TOAST_RESTARTING"
+msgid "{Restarting to install|Restarting}"
+msgstr "{Riavvio per installare|Riavvio}"
+
+#: core/ui/ui_app.c
 msgctxt "TRUNK_TOAST_BACK_ON"
 msgid "Back on "
 msgstr "Di nuovo su "
@@ -812,7 +827,7 @@ msgctxt "VALUE_30_MIN"
 msgid "30 min"
 msgstr "30 min"
 
-#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_rooms.c core/ui/ui_screens.c
+#: core/ui/ui_aprs.c core/ui/ui_dtmf.c core/ui/ui_menus.c core/ui/ui_rooms.c core/ui/ui_screens.c
 msgctxt "VALUE_NONE"
 msgid "None"
 msgstr "Nessuno"
@@ -997,7 +1012,7 @@ msgctxt "APRS_LABEL_NMEA_ON_USB"
 msgid "NMEA on USB"
 msgstr "NMEA su USB"
 
-#: core/ui/ui_aprs.c core/ui/ui_bt.c core/ui/ui_menus.c core/ui/ui_screens.c
+#: core/ui/ui_aprs.c core/ui/ui_bt.c core/ui/ui_dtmf.c core/ui/ui_menus.c core/ui/ui_screens.c
 msgctxt "VALUE_ON"
 msgid "On"
 msgstr "Sì"
@@ -1337,7 +1352,7 @@ msgctxt "BT_TITLE_PAIRED"
 msgid "Paired Devices"
 msgstr "Dispositivi associati"
 
-#: core/ui/ui_bt.c core/ui/ui_dual.c core/ui/ui_menus.c
+#: core/ui/ui_bt.c core/ui/ui_dtmf.c core/ui/ui_dual.c core/ui/ui_menus.c
 msgctxt "HINT_OK_PICK_BACK"
 msgid "OK pick  Back"
 msgstr "OK scegli  Indietro"
@@ -1446,6 +1461,31 @@ msgstr "Associa Bluetooth"
 msgctxt "BT_HINT_OK_CHOOSE_BACK_NO"
 msgid "OK choose  Back no"
 msgstr "OK scegli  Indietro no"
+
+#: core/ui/ui_dtmf.c
+msgctxt "DTMF_ROW_CHANNEL"
+msgid "Channel's"
+msgstr "Del canale"
+
+#: core/ui/ui_dtmf.c
+msgctxt "DTMF_TOAST_CHANNEL"
+msgid "Channel's DTMF contact"
+msgstr "Contatto DTMF del canale"
+
+#: core/ui/ui_dtmf.c
+msgctxt "DTMF_TOAST_OFF"
+msgid "DTMF code off"
+msgstr "Codice DTMF disattivato"
+
+#: core/ui/ui_dtmf.c
+msgctxt "DTMF_TOAST_ON"
+msgid "Code sent on every FM PTT"
+msgstr "Codice inviato a ogni PTT FM"
+
+#: core/ui/ui_dtmf.c
+msgctxt "DTMF_BODY_EMPTY"
+msgid "No DTMF contacts in the codeplug."
+msgstr "Nessun contatto DTMF nel codeplug."
 
 #: core/ui/ui_dual.c core/ui/ui_screens.c
 msgctxt "HOME_CHIP_AIR_BAND_AM"

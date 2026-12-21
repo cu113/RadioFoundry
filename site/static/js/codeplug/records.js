@@ -64,6 +64,8 @@ export function decodeChannel(r) {
 	if (rxHz === null || txHz === null) return null;
 	const l1 = r[0x26], f1 = r[0x30], f4 = r[0x33];
 	const hasLoc = (l1 & 0x08) !== 0;
+	// An FM channel's TX contact field with its top bit set names a DTMF contact (7.3.3); a DMR contact never sets it
+	const ct = u16(r, 0x2E), dtmf = r[0x18] !== 1 && (ct & 0x8000) !== 0 ? ct & 0x3F : 0;
 	return {
 		name: getName(r, 0, 16),
 		rxHz, txHz,
@@ -80,7 +82,8 @@ export function decodeChannel(r) {
 		squelch: r[0x37] <= 21 ? r[0x37] : 10,
 		colorCode: r[0x2C] & 0x0F,
 		timeslot: r[0x31] & 0x40 ? 2 : 1,
-		contact: u16(r, 0x2E),
+		contact: dtmf ? 0 : ct,
+		dtmf,
 		rxList: r[0x2B],
 		aprs: r[0x2D],
 		dmrId: l1 & 0x80 ? (r[0x27] << 16) | (r[0x28] << 8) | r[0x29] : 0,
@@ -118,7 +121,7 @@ export function encodeChannel(c, r) {
 	r[0x37] = clamp(c.squelch, 0, 21);
 	r[0x2C] = (r[0x2C] & 0xF0) | (c.colorCode & 0x0F);
 	r[0x31] = (r[0x31] & ~0x40) | (c.timeslot === 2 ? 0x40 : 0);
-	put16(r, 0x2E, c.contact || 0);
+	put16(r, 0x2E, c.mode !== "dmr" && c.dtmf ? 0x8000 | (c.dtmf & 0x3F) : c.contact || 0);
 	r[0x2B] = clamp(c.rxList || 0, 0, 255);
 	r[0x2D] = clamp(c.aprs || 0, 0, 255);
 	r[0x26] = (r[0x26] & ~0xEF) | (c.dmrId ? 0x80 : 0) | (c.noBeep ? 0x40 : 0) | (c.noEco ? 0x20 : 0) |

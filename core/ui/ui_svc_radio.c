@@ -476,6 +476,13 @@ void ui_svc_dtmf_block(bool blocked)
 	input_set_dtmf_block(blocked);
 }
 
+#if CONFIG_DTMF_CONTACTS
+void ui_svc_dtmf_contact(uint8_t pick)
+{
+	radio_req_dtmf_contact(pick);
+}
+#endif
+
 void ui_svc_volume_hold(bool hold)
 {
 	radio_req_volume_hold(hold);

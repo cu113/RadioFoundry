@@ -48,6 +48,7 @@
 #endif
 #if CONFIG_IMBE
 #include "imbe/imbeVoice.h"	// full-rate voice (P25, YSF's VW)
+#include "radio/radio_imbe.h"
 #endif
 #if AUDIO_MUX_BUILT
 #include "usbaudio/audio_mux.h"	// the PCM stream shared with a host audio session and APRS
@@ -6714,6 +6715,19 @@ static void dtmf_cancel(radio_sm_t *sm, uint32_t now_ms)
 	}
 }
 
+#if CONFIG_DTMF_CONTACTS
+// At key-up: the code of the contact radio_dtmf_contact() names, read each time (one 32-byte record), so a codeplug
+// written since is followed
+static void dtmf_code_load(radio_sm_t *sm)
+{
+	uint8_t n = radio_dtmf_contact(&sm->view);
+	_Static_assert(CODEPLUG_DTMF_CODE_LEN == RADIO_DTMF_CODE_MAX, "a contact's code fits the radio core's copy");
+	if (n == 0 || !codeplug_dtmf_contact(n, NULL, sm->dtmf_code)) {
+		sm->dtmf_code[0] = 0;
+	}
+}
+#endif
+
 // Every poll while transmitting: the tone sounding ends once its key is up and it has had its shortest length; a
 // waiting digit starts after the gap
 static void dtmf_poll(radio_sm_t *sm, uint32_t now_ms)
@@ -6724,11 +6738,25 @@ static void dtmf_poll(radio_sm_t *sm, uint32_t now_ms)
 	}
 	if (!sm->view.dtmf_ready) {
 		sm->view.dtmf_ready = true;
+		sm->dtmf_ready_ms = now_ms;
 		changed(sm);
+#if CONFIG_DTMF_CONTACTS
+		if (sm->dtmf_code_i == 0) {
+			dtmf_code_load(sm);	// this transmission's contact: the pick or the channel's
+		}
+#endif
 	}
 	if (sm->view.dtmf != 0 && !sm->dtmf_held && now_ms - sm->dtmf_on_ms >= RADIO_DTMF_MIN_MS) {
 		dtmf_end(sm, now_ms);
 	}
+#if CONFIG_DTMF_CONTACTS
+	// The DTMF contact's code (3.7b): after the lead, one digit at a time through the same timing as a key tapped
+	if (sm->dtmf_code[sm->dtmf_code_i] != 0 && sm->view.dtmf == 0 && sm->dtmf_next == 0 &&
+			now_ms - sm->dtmf_ready_ms >= RADIO_DTMF_LEAD_MS) {
+		sm->dtmf_next = sm->dtmf_code[sm->dtmf_code_i++];
+		sm->dtmf_next_held = false;
+	}
+#endif
 	if (sm->view.dtmf == 0 && sm->dtmf_next != 0 &&
 			(sm->dtmf_off_ms == 0 || now_ms - sm->dtmf_off_ms >= RADIO_DTMF_GAP_MS)) {
 		char d = sm->dtmf_next;
@@ -6755,6 +6783,11 @@ static void dtmf_key(radio_sm_t *sm, char digit, bool down, uint32_t now_ms)
 	if (!dtmf_valid(digit) || !dtmf_allowed(sm)) {
 		return;
 	}
+#if CONFIG_DTMF_CONTACTS
+	if (sm->dtmf_code[sm->dtmf_code_i] != 0) {
+		return;		// the contact's code is still going out: a key would land in the middle of it
+	}
+#endif
 	activity(sm, now_ms);
 	if (sm->view.dtmf == digit && sm->dtmf_held) {
 		return;		// the same key again (a repeated edge)
@@ -6769,6 +6802,21 @@ static void dtmf_key(radio_sm_t *sm, char digit, bool down, uint32_t now_ms)
 	sm->dtmf_next_held = true;
 	dtmf_poll(sm, now_ms);
 }
+
+#if CONFIG_DTMF_CONTACTS
+// RREQ_DTMF_CONTACT: Tools > DTMF's pick (radio_view_t.dtmf_pick). The code is read at the next key-up, so a pick during
+// a transmission takes effect from the next one
+static void dtmf_contact(radio_sm_t *sm, uint8_t pick)
+{
+	if (pick != 0 && pick != RADIO_DTMF_PICK_OFF && !codeplug_dtmf_contact(pick, NULL, NULL)) {
+		pick = 0;
+	}
+	if (sm->view.dtmf_pick != pick) {
+		sm->view.dtmf_pick = pick;
+		changed(sm);
+	}
+}
+#endif
 #else
 static inline void dtmf_cancel(radio_sm_t *sm, uint32_t now_ms) { (void)sm; (void)now_ms; }
 #endif
@@ -6790,6 +6838,9 @@ static void fm_tx_end(radio_sm_t *sm, bool keyed, uint32_t now_ms)
 	dtmf_cancel(sm, now_ms);
 #if CONFIG_DTMF
 	sm->view.dtmf_digits[0] = 0;
+#endif
+#if CONFIG_DTMF_CONTACTS
+	sm->dtmf_code_i = 0;	// the next transmission sends the whole code again
 #endif
 	if (sm->view.state == RS_TX && !keyed) {
 #if CONFIG_SUBTONE
@@ -6964,6 +7015,9 @@ static void roger_poll(radio_sm_t *sm, uint32_t now_ms)
 			fm_unkey(sm, false, now_ms);
 			return;
 		}
+		if ((int32_t)(now_ms - sm->roger_ms) >= RADIO_POLL_MS) {
+			sm->roger_ms = now_ms;	// a poll came late: the next step still sounds whole
+		}
 		chain_tone(sm->roger_seg, sm->roger_n, sm->roger_i);
 	}
 }
@@ -6987,6 +7041,7 @@ static bool roger_start(radio_sm_t *sm, uint32_t now_ms)
 		return false;
 	}
 	sm->roger_ms = now_ms != 0 ? now_ms : 1;
+	sm->roger_second = false;
 	return true;
 }
 
@@ -6994,14 +7049,20 @@ static bool roger_start(radio_sm_t *sm, uint32_t now_ms)
 static void roger_poll(radio_sm_t *sm, uint32_t now_ms)
 {
 	uint32_t t = now_ms - sm->roger_ms;
-	if (t >= 2u * RADIO_ROGER_STEP_MS) {
-		tx_tone(0);
-		sm->roger_ms = 0;
-		sm->view.roger = false;
-		fm_unkey(sm, false, now_ms);
-	} else if (t >= RADIO_ROGER_STEP_MS && t < RADIO_ROGER_STEP_MS + RADIO_POLL_MS) {
-		tx_tone(RADIO_ROGER_HZ2);
+	if (t < RADIO_ROGER_STEP_MS) {
+		return;
 	}
+	if (!sm->roger_second) {
+		tx_tone(RADIO_ROGER_HZ2);
+		sm->roger_second = true;
+		// from the step's own start, or from now after a late poll: the second tone still sounds whole
+		sm->roger_ms = t >= RADIO_ROGER_STEP_MS + RADIO_POLL_MS ? now_ms : sm->roger_ms + RADIO_ROGER_STEP_MS;
+		return;
+	}
+	tx_tone(0);
+	sm->roger_ms = 0;
+	sm->view.roger = false;
+	fm_unkey(sm, false, now_ms);
 }
 
 static void roger_cancel(radio_sm_t *sm)
@@ -7341,6 +7402,10 @@ static void air_key(radio_sm_t *sm, uint32_t now_ms, uint32_t hz)
 	}
 	if (board.modem_version_unsupported != NULL && board.modem_version_unsupported()) {
 		deny(sm, TXDENY_MODEM_VERSION);
+		return;
+	}
+	if (board_modem_voice() && dmr_call_modem_fault()) {
+		deny(sm, TXDENY_MODEM_FAULT);	// its encoder gives no voice while it restarts: the over would be silent
 		return;
 	}
 	bool primed = o->tx_prepare();
@@ -9356,7 +9421,7 @@ void radio_sm_init(radio_sm_t *sm, uint32_t now_ms)
 #if CONFIG_P25
 	radio_p25_init(pcm_audio());	// starts the full-rate voice path too, on the modem's PCM stream where the board has none
 #elif CONFIG_IMBE
-	imbeVoiceInit(pcm_audio());
+	radio_imbe_pcm_init(pcm_audio());
 	imbeVoiceSetSpkGainQ8(radio_voice_gain_q8());
 #endif
 #if CONFIG_IMBE
@@ -9475,6 +9540,7 @@ static const uint8_t req_flags[RREQ_COUNT] = {
 	[RREQ_VOLUME_OVERRIDE] = RQ_ALERT,
 	[RREQ_VOLUME_HOLD] = RQ_ALERT,
 	[RREQ_DMR_FOCUS] = RQ_KEEP_APRS | RQ_KEEP_ROAM,
+	[RREQ_DTMF_CONTACT] = RQ_KEEP_APRS | RQ_KEEP_ROAM,
 	[RREQ_SETTINGS] = RQ_KEEP_APRS | RQ_KEEP_ROAM,
 	[RREQ_RETUNE] = RQ_KEEP_APRS,
 	[RREQ_ROAM] = RQ_KEEP_ROAM,
@@ -10345,6 +10411,9 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 #if CONFIG_DTMF
 	case RREQ_DTMF: dtmf_key(sm, (char)(req->arg & 0xFF), (req->arg & 0x100) != 0, now_ms); break;
 #endif
+#if CONFIG_DTMF_CONTACTS
+	case RREQ_DTMF_CONTACT: dtmf_contact(sm, (uint8_t)req->arg); break;
+#endif
 #if CONFIG_P25
 	case RREQ_P25_SET: p25_set_request(sm); break;
 #endif
@@ -10561,8 +10630,9 @@ static void battery_poll(radio_sm_t *sm, uint32_t now_ms)
 	} else if (ev == BATT_EV_CRITICAL) {
 		beep(sm, BEEP_BATTERY_CRIT);
 	}
-	bool off = sm->set.battery_off_s != 0 &&
-		batt_critical_for(&sm->batt, now_ms) >= (uint32_t)sm->set.battery_off_s * 1000u;
+	bool empty = batt_empty(&sm->batt, mv, board.battery_empty_mv);
+	bool off = empty || (sm->set.battery_off_s != 0 &&
+		batt_critical_for(&sm->batt, now_ms) >= (uint32_t)sm->set.battery_off_s * 1000u);
 	if (off != sm->view.power_off) {
 		sm->view.power_off = off;
 		changed(sm);
@@ -10853,6 +10923,9 @@ void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
 	vibe_service(now_ms, board.power != NULL ? board.power->vibrate : NULL);
 #endif
 #if AUDIO_MUX_BUILT
+	if (board.audio == NULL) {
+		audio_mux_host_only(board.host_audio);	// once; NULL or later calls do nothing
+	}
 	audio_mux_service(now_ms);	// the stream for a host audio session or APRS (after the beep: it may have stopped it)
 	audio_mux_fm_rx(sm->view.ch.mode == RADIO_MODE_FM && !sm->hotspot && sm->view.state != RS_TX, now_ms);
 #endif
@@ -11189,6 +11262,11 @@ static void t3_kv_retry(radio_sm_t *sm)
 void radio_sm_tick(radio_sm_t *sm, uint32_t now_ms)
 {
 	sm->led_now = now_ms;
+	uint8_t would = tx_check(sm);
+	if (would != sm->view.tx_check) {
+		sm->view.tx_check = would;
+		changed(sm);
+	}
 	if (codeplug_kv_serial() != kv_seen) {
 #if CONFIG_DMR_AES
 		if (sm->dmr_running && sm->view.ch.kind == CODEPLUG_KIND_DMR_AES)
