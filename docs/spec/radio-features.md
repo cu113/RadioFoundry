@@ -382,7 +382,8 @@ ahead of the codec, so the setting leaves VOX alone. Without
 
 ### 3.7 DTMF transmit (CONFIG_DTMF)
 
-Touch tones on FM while PTT is held (#54, step 1: manual digits). Stored DTMF codes and DTMF decode are not built.
+Touch tones on FM while PTT is held (#54, step 1: manual digits). Stored codes are DTMF contacts (3.7b). DTMF decode
+is not built.
 
 **Keys.** With PTT held on an FM channel, 0-9, \* and # (the QUICK and CONTEXT keys on keypad radios) send their DTMF
 pair for as long as the key is held. A key map entry names its digit (`keymap_entry_t.dtmf`); a digit key's is its
@@ -445,6 +446,41 @@ pre-emphasis reads 3 to 7 dB higher on the carrier than it is received. Measured
 
 None of them needs a correction in the driver. The HIL test (`test_fm_tx_dtmf`) checks the received twist;
 `test_fm_tx_dtmf_stop` checks on air that a held digit ends with the carrier at PTT release and at the time-out.
+
+### 3.7b DTMF contacts (CONFIG_DTMF_CONTACTS)
+
+A DTMF contact's code goes out at the start of every FM transmission: a select call or a preset dial on each key-up,
+as a PTT ID. The contacts are the codeplug's (open-firmware-cps.md 7.3.7: 63, a name and up to 16 digits), which the
+Codeplug Editor writes. Needs `CONFIG_DTMF`; the sending is 3.7's.
+
+**Which contact.** `radio_dtmf_contact(view)`:
+
+| Tools > DTMF (`radio_view_t.dtmf_pick`) | Sent on an FM channel |
+|---|---|
+| Channel's (0, the default) | the channel's own DTMF contact, if it has one |
+| Off (`RADIO_DTMF_PICK_OFF`) | none |
+| a contact (1-63) | that contact, on every FM channel |
+
+The channel's own is its TX contact field with the top bit set (`CODEPLUG_CONTACT_DTMF`, open-firmware-cps.md 7.3.3):
+an FM channel has no talk target, and a DMR contact number (1-1024) never sets that bit, so a DMR contact left on an
+FM channel is not read as a DTMF contact. A DMR channel sends none. The pick is not saved: a restart goes back to
+Channel's. A pick of an empty contact, or one without a code, is Channel's.
+
+**Sending.** When `dtmf_ready` comes on with no digit of the code sent yet, the radio core reads the contact's code
+(one record, each key-up, so a codeplug written since is followed). `RADIO_DTMF_LEAD_MS` (300 ms) after `dtmf_ready`,
+so the far receiver's squelch and tone have opened, the digits go out one by one through 3.7's queue as taps: each
+`RADIO_DTMF_MIN_MS` long, `RADIO_DTMF_GAP_MS` apart, the microphone muted while each sounds. Until the last digit has
+started, the keys send nothing. Anything that ends `dtmf_ready` (a 1750 Hz burst, the roger beep) pauses the code;
+it carries on after the lead once DTMF is ready again. PTT released partway cuts the code, and the next transmission
+sends it whole. A pick changed during a transmission takes effect from the next one. VOX keying sends none (3.7 needs
+PTT).
+
+**UI.** Tools > DTMF (`dtmf`, the last tool, no number): Channel's (its value is the channel's contact, or None),
+Off, then each contact with a code, its code as the value. The row picked shows On. OK picks a row; OK on the contact
+already picked goes back to Channel's. The Tools row's value is the contact sent on this channel, or Off. The status
+strip shows DTMF while a contact is sent on this channel. The TX screen shows the digits as for keys (3.7).
+
+**Debug link and tests.** Host: `test_dtmf_contact` (radioFeaturesTest); UI: the `T DTMF` flows (uiFlowTest).
 
 ### 3.8 Bluetooth PTT and keys (CONFIG_BT)
 

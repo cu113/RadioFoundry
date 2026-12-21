@@ -146,6 +146,9 @@ static const struct { const char *name, *script; } gallery[] = {
 #endif
 #endif
 	{ "tools", "ok 6" },
+#if CONFIG_DTMF_CONTACTS
+	{ "dtmf", "ok 6 up ok down down ok" },	// Tools > DTMF with a contact picked
+#endif
 #if CONFIG_SATELLITE_TLE
 	{ "satellite_passes", "ok 6 9" },
 	{ "satellite", "ok 6 9 ok" },

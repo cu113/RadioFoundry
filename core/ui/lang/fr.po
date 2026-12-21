@@ -92,7 +92,7 @@ msgctxt "ABOUT_VALUE_HWOPT_UNSET"
 msgid "not set"
 msgstr "non défini"
 
-#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_bt.c core/ui/ui_menus.c core/ui/ui_satellite.c core/ui/ui_screens.c
+#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_bt.c core/ui/ui_dtmf.c core/ui/ui_menus.c core/ui/ui_satellite.c core/ui/ui_screens.c
 msgctxt "VALUE_OFF"
 msgid "Off"
 msgstr "Désactivé"
@@ -827,7 +827,7 @@ msgctxt "VALUE_30_MIN"
 msgid "30 min"
 msgstr "30 min"
 
-#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_rooms.c core/ui/ui_screens.c
+#: core/ui/ui_aprs.c core/ui/ui_dtmf.c core/ui/ui_menus.c core/ui/ui_rooms.c core/ui/ui_screens.c
 msgctxt "VALUE_NONE"
 msgid "None"
 msgstr "Aucun"
@@ -1012,7 +1012,7 @@ msgctxt "APRS_LABEL_NMEA_ON_USB"
 msgid "NMEA on USB"
 msgstr "NMEA sur USB"
 
-#: core/ui/ui_aprs.c core/ui/ui_bt.c core/ui/ui_menus.c core/ui/ui_screens.c
+#: core/ui/ui_aprs.c core/ui/ui_bt.c core/ui/ui_dtmf.c core/ui/ui_menus.c core/ui/ui_screens.c
 msgctxt "VALUE_ON"
 msgid "On"
 msgstr "Activé"
@@ -1352,7 +1352,7 @@ msgctxt "BT_TITLE_PAIRED"
 msgid "Paired Devices"
 msgstr "Appareils associés"
 
-#: core/ui/ui_bt.c core/ui/ui_dual.c core/ui/ui_menus.c
+#: core/ui/ui_bt.c core/ui/ui_dtmf.c core/ui/ui_dual.c core/ui/ui_menus.c
 msgctxt "HINT_OK_PICK_BACK"
 msgid "OK pick  Back"
 msgstr "OK choix  Retour"
@@ -1461,6 +1461,31 @@ msgstr "Appairage Bluetooth"
 msgctxt "BT_HINT_OK_CHOOSE_BACK_NO"
 msgid "OK choose  Back no"
 msgstr "OK choix  Ret non"
+
+#: core/ui/ui_dtmf.c
+msgctxt "DTMF_ROW_CHANNEL"
+msgid "Channel's"
+msgstr "Du canal"
+
+#: core/ui/ui_dtmf.c
+msgctxt "DTMF_TOAST_CHANNEL"
+msgid "Channel's DTMF contact"
+msgstr "Contact DTMF du canal"
+
+#: core/ui/ui_dtmf.c
+msgctxt "DTMF_TOAST_OFF"
+msgid "DTMF code off"
+msgstr "Code DTMF désactivé"
+
+#: core/ui/ui_dtmf.c
+msgctxt "DTMF_TOAST_ON"
+msgid "Code sent on every FM PTT"
+msgstr "Code envoyé à chaque PTT FM"
+
+#: core/ui/ui_dtmf.c
+msgctxt "DTMF_BODY_EMPTY"
+msgid "No DTMF contacts in the codeplug."
+msgstr "Aucun contact DTMF dans le codeplug."
 
 #: core/ui/ui_dual.c core/ui/ui_screens.c
 msgctxt "HOME_CHIP_AIR_BAND_AM"
