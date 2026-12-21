@@ -282,6 +282,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | `SIG_TONES` | ● | ● | ● | ● | ○ | ● | ● | ● | ○ | ● | ● |
 | `FM_TX_TONES` | ● | ● | ● | ● | … | ● | ● | ● | ● | ● | ● |
 | `DTMF` | ● | ● | ● | ● | … | ● | ● | ● | ● | ✕ | ● |
+| `DTMF_CONTACTS` | ● | ● | ● | ● | ○ | ● | ● | ● | ● | ○ | ● |
 | `RX_EXT` | ● | ● | ● | ● | … | ● | … | ● | ● | ● | ● |
 | `VOX` | … | ● | ● | … | ● | ● | ● | ● | ● | … | … |
 | `REF_TRIM` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
