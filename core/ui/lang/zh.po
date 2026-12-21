@@ -1477,17 +1477,17 @@ msgstr "使用信道的 DTMF 联系人"
 #: core/ui/ui_dtmf.c
 msgctxt "DTMF_TOAST_OFF"
 msgid "DTMF code off"
-msgstr "DTMF 代码已关闭"
+msgstr "DTMF 码已关闭"
 
 #: core/ui/ui_dtmf.c
 msgctxt "DTMF_TOAST_ON"
 msgid "Code sent on every FM PTT"
-msgstr "每次 FM 发射都发送代码"
+msgstr "FM 发射时均发送 DTMF 码"
 
 #: core/ui/ui_dtmf.c
 msgctxt "DTMF_BODY_EMPTY"
 msgid "No DTMF contacts in the codeplug."
-msgstr "写频文件中没有 DTMF 联系人。"
+msgstr "写频文件中无 DTMF 联系人。"
 
 #: core/ui/ui_dual.c core/ui/ui_screens.c
 msgctxt "HOME_CHIP_AIR_BAND_AM"
