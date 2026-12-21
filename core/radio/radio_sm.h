@@ -405,6 +405,12 @@ typedef struct {
 	bool p25_req;			// PTT on a trunked channel: a voice request waits for its grant
 	bool p25_talk;			// the transmission runs on the voice channel granted to us
 #endif
+	// The repeater check before a conventional channel's talk permit (docs/spec/p25.md 7.5)
+	uint8_t p25_rpt;		// its step (P25_RPT_* in radio_sm.c), 0 none
+	uint8_t p25_rpt_tries;		// key-ups sent for this press
+	uint32_t p25_rpt_ms;		// when the step began
+	uint32_t p25_units;		// radio_p25_units_heard() at the last tick
+	uint32_t p25_heard_ms;		// when a unit on the RX NAC was last taken, 0 never
 #endif
 #if CONFIG_AIR_RAW
 	bool air_bench;			// the debug link's air interface bench has the modem (RREQ_AIR_BENCH)

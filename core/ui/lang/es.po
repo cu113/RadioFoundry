@@ -5603,6 +5603,11 @@ msgid "Wait for the call to end"
 msgstr "Espera a que acabe la llamada"
 
 #: core/ui/ui_screens.c
+msgctxt "DENY_FIX_CHECK_NAC_AND_RANGE"
+msgid "Check NAC and range"
+msgstr "Revisa NAC y alcance"
+
+#: core/ui/ui_screens.c
 msgctxt "DENY_FIX_CHECK_CC_AND_RANGE"
 msgid "Check CC and range"
 msgstr "Revisa CC y alcance"

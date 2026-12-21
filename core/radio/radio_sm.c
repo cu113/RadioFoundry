@@ -7251,6 +7251,8 @@ static void air_begin(radio_sm_t *sm)
 #if CONFIG_P25
 	radio_p25_begin(&sm->view.ch, air_number(sm), p25_own_id(sm));
 	radio_p25_poll(&sm->view.p25);
+	sm->p25_units = radio_p25_units_heard();	// a new engine counts from 0
+	sm->p25_heard_ms = 0;
 #endif
 }
 
@@ -7276,6 +7278,7 @@ static void air_stop(radio_sm_t *sm)
 	sm->p25_req = sm->p25_talk = false;
 #endif
 #if CONFIG_P25
+	sm->p25_rpt = 0;	// the repeater check ends with the engine (P25_RPT_NONE)
 	sm->view.p25.flags = 0;
 	sm->view.p25.tx = AIR_TX_IDLE;
 	sm->view.p25.trunk = RADIO_P25_TRUNK_OFF;
@@ -7341,6 +7344,127 @@ static void air_key(radio_sm_t *sm, uint32_t now_ms, uint32_t hz)
 	air_poll(sm);			// the engine's transmit state in the view now, not at the next tick
 	changed(sm);
 }
+
+#if CONFIG_P25
+// --- The repeater check on a P25 conventional channel (docs/spec/p25.md 7.5): PTT keys up a header and a terminator
+// and listens for the repeater on the RX NAC; the talk permit and the transmission follow only when it is heard ---
+#define P25_RPT_TRIES		2	// key-ups for one press before PTT is refused
+#define P25_RPT_LISTEN_MS	500u	// after a key-up's terminator: how long the repeater has to answer
+#define P25_RPT_RECENT_MS	500u	// heard this recently: the repeater is up, no key-up
+#define P25_RPT_PERMIT_MAX_MS	400u	// the talk permit holds the key-up no longer than this
+enum { P25_RPT_NONE, P25_RPT_START, P25_RPT_KEYUP, P25_RPT_LISTEN, P25_RPT_PERMIT };
+
+static void rpt_step(radio_sm_t *sm, uint8_t step, uint32_t now_ms)
+{
+	sm->p25_rpt = step;
+	sm->p25_rpt_ms = now_ms;
+}
+
+// The units the engine took on the RX NAC moved: the time, for the check's shortcut and its answer
+static void rpt_heard(radio_sm_t *sm, uint32_t now_ms)
+{
+	uint32_t n = radio_p25_units_heard();
+	if (n != sm->p25_units) {
+		sm->p25_units = n;
+		sm->p25_heard_ms = now_ms != 0 ? now_ms : 1;
+	}
+}
+
+// The repeater answered: the talk permit before keying, whatever the board (the operator talks after it, as on a
+// trunked system), then the transmission once it has played
+static void rpt_admit(radio_sm_t *sm, uint32_t now_ms)
+{
+	bool early = (board.caps & CAP_BEEP_NOT_ON_AIR) != 0;
+	permit_play(sm, early ? BEEP_TX_PERMIT_SHORT : BEEP_TX_PERMIT);
+	rpt_step(sm, P25_RPT_PERMIT, now_ms);
+}
+
+// PTT on a channel with the check, tx_check passed
+static void rpt_ptt(radio_sm_t *sm, uint32_t now_ms)
+{
+	sm->p25_rpt_tries = 0;
+	rpt_heard(sm, now_ms);
+	if (sm->p25_heard_ms != 0 && now_ms - sm->p25_heard_ms < P25_RPT_RECENT_MS) {
+		rpt_admit(sm, now_ms);	// the repeater is on the air (a call, or its hang time): no key-up
+		return;
+	}
+	rpt_step(sm, P25_RPT_START, now_ms);
+}
+
+// The key-up: the transmit checks passed at PTT; the view stays idle (it is not the operator's transmission yet)
+static void rpt_keyup(radio_sm_t *sm, uint32_t now_ms)
+{
+	static const subtone_t none = { TONE_NONE, 0 };
+
+	if (!radio_p25_tx_kerchunk()) {
+		radio_p25_tx_abort();
+		sm->air_tx = radio_p25_tx_state() != AIR_TX_IDLE;
+		sm->p25_rpt = P25_RPT_NONE;
+		deny(sm, TXDENY_REFUSED);
+		return;
+	}
+	sm->air_tx = true;
+	sm->p25_rpt_tries++;
+	rpt_step(sm, P25_RPT_KEYUP, now_ms);
+	if (!key_tx(sm, sm->view.ch.tx_hz, RADIO_BW_12K5, sm->view.power, &none)) {
+		radio_p25_tx_abort();	// AIR_TX_DONE follows: air_tick clears it
+		sm->p25_rpt = P25_RPT_NONE;
+		deny(sm, board_refusal(sm->view.ch.tx_hz, sm->view.power));
+		return;
+	}
+	sm->air_keyed = true;
+	radio_p25_tx_go();		// (false: AIR_TX_DONE already, and LISTEN hears nothing)
+}
+
+// Every tick while the check runs (air_tick, after a key-up's end is cleared)
+static void rpt_tick(radio_sm_t *sm, uint32_t now_ms)
+{
+	switch (sm->p25_rpt) {
+	case P25_RPT_START:
+		if (!sm->air_tx) {
+			rpt_keyup(sm, now_ms);	// (a key-up or call before still ending: once it is done)
+		}
+		break;
+	case P25_RPT_KEYUP:
+		if (!sm->air_tx) {
+			sm->p25_units = radio_p25_units_heard();	// from the terminator on: what we hear is the repeater
+			rpt_step(sm, P25_RPT_LISTEN, now_ms);
+		}
+		break;
+	case P25_RPT_LISTEN:
+		if (radio_p25_units_heard() != sm->p25_units) {
+			rpt_heard(sm, now_ms);
+			radio_p25_rpt_result(true);
+			rpt_admit(sm, now_ms);
+		} else if (now_ms - sm->p25_rpt_ms >= P25_RPT_LISTEN_MS) {
+			if (sm->p25_rpt_tries < P25_RPT_TRIES) {
+				rpt_keyup(sm, now_ms);
+			} else {
+				radio_p25_rpt_result(false);
+				sm->p25_rpt = P25_RPT_NONE;
+				deny(sm, TXDENY_NO_REPEATER);	// until PTT is released
+			}
+		}
+		break;
+	case P25_RPT_PERMIT:
+		// (a transmission before still ending: keyed once it is done)
+		if (!sm->air_tx && ((now_ms - sm->p25_rpt_ms >= PERMIT_HOLD_MIN_MS && !permit_busy()) ||
+				    now_ms - sm->p25_rpt_ms >= P25_RPT_PERMIT_MAX_MS)) {
+			sm->p25_rpt = P25_RPT_NONE;
+			air_key(sm, now_ms, sm->view.ch.tx_hz);
+		}
+		break;
+	default:
+		break;
+	}
+}
+
+// PTT let go, the channel left or the engine closed: the check ends; a key-up on air ends by itself
+static void rpt_cancel(radio_sm_t *sm)
+{
+	sm->p25_rpt = P25_RPT_NONE;
+}
+#endif
 
 // The settings sent while it transmitted (RREQ_P25_SET, RREQ_NXDN_SET, RREQ_YSF_SET): the engine takes them now
 static void air_apply(radio_sm_t *sm)
@@ -7496,6 +7620,15 @@ static void air_tick(radio_sm_t *sm, uint32_t now_ms)
 		p25t_tick(sm, now_ms);
 	}
 #endif
+#if CONFIG_P25
+	if (sm->view.ch.mode == RADIO_MODE_P25) {
+		if (sm->p25_rpt != P25_RPT_NONE) {
+			rpt_tick(sm, now_ms);
+			return;		// the repeater's answer is not a reception to show or play
+		}
+		rpt_heard(sm, now_ms);
+	}
+#endif
 	if (sm->air_tx || sm->view.state == RS_TX || sm->view.state == RS_TX_DENIED) {
 		return;
 	}
@@ -7636,6 +7769,12 @@ static void ptt_down(radio_sm_t *sm, uint32_t now_ms)
 			return;
 		}
 #endif
+#if CONFIG_P25
+		if (sm->view.ch.mode == RADIO_MODE_P25 && radio_p25_rpt_check()) {
+			rpt_ptt(sm, now_ms);	// the talk permit and the key-up follow the repeater's answer (rpt_tick)
+			return;
+		}
+#endif
 		if (!sm->air_tx) {
 			air_key(sm, now_ms, sm->view.ch.tx_hz);
 		}		// else the last transmission is still ending: air_tick keys again once it is done
@@ -7756,6 +7895,13 @@ static void ptt_release(radio_sm_t *sm, bool roger, uint32_t now_ms)
 	if (radio_p25_trunked()) {
 		radio_p25_trunk_ptt(false);	// a request not granted yet is dropped
 		sm->p25_req = false;
+	}
+#endif
+#if CONFIG_P25
+	if (sm->p25_rpt != P25_RPT_NONE) {
+		rpt_cancel(sm);		// let go before the talk permit: nothing more goes out (a key-up on air ends by itself)
+		changed(sm);
+		return;
 	}
 #endif
 #if CONFIG_AIR

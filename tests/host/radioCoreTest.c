@@ -7973,11 +7973,32 @@ static void far_end(void *ctx) { (void)ctx; far_heard.ends++; }
 static const p25_engine_hooks_t far_hooks = { .rx_start = far_start, .rx_update = far_update, .rx_voice = far_voice,
 						.rx_end = far_end };
 
+// The far side as a repeater with a hang time (test_p25_rpt): every transmission it hears end, it answers with a
+// call of far_rep_ms on its own NAC, as its tail
+static bool far_repeater;
+static uint8_t far_rep_seen;
+static uint32_t far_rep_until;
+static uint32_t far_rep_ms = 300;
+
 static void far_step(void)
 {
 	if (far_tx && p25_engine_tx_state(&far_eng) == AIR_TX_DONE) {
 		p25_engine_tx_clear(&far_eng);
 		far_tx = false;
+	}
+	if (!far_repeater) {
+		far_rep_seen = far_heard.ends;
+		return;
+	}
+	if (far_heard.ends != far_rep_seen && !far_tx) {
+		far_rep_seen = far_heard.ends;
+		CHECK(p25_engine_tx_prepare(&far_eng) && p25_engine_tx_go(&far_eng));
+		far_tx = true;
+		far_rep_until = now + far_rep_ms;
+	}
+	if (far_tx && far_rep_until != 0 && (int32_t)(now - far_rep_until) >= 0) {
+		far_rep_until = 0;
+		p25_engine_tx_stop(&far_eng);
 	}
 }
 
@@ -7998,6 +8019,8 @@ static void far_begin(uint16_t nac, uint32_t unit, bool unit_call, uint32_t dst)
 	}
 	memset(&far_heard, 0, sizeof(far_heard));
 	far_tx = false;
+	far_rep_seen = 0;
+	far_rep_until = 0;
 	far_running = p25_engine_begin(&far_eng, &fake_air1, &c, &far_hooks, NULL);
 	CHECK(far_running);
 }
@@ -8260,7 +8283,7 @@ static void test_p25_tx(void)
 	offs = (uint32_t)hw.tx_off_calls;
 	int calls = hw.tx_calls;
 	req(RREQ_PTT, 1);
-	run(300);
+	run(500);		// the talk permit plays first
 	CHECK(sm.view.state == RS_TX && hw.keyed && hw.tx_calls == calls + 1);
 	air_path_fail(0);
 	run(100);
@@ -8823,6 +8846,111 @@ static void test_p25_dual(void)
 
 // A P25 conventional channel in the codeplug (kind 2, docs/spec/p25-codeplug.md 2): the radio runs it on its own
 // parameters, the debug link's unit ID overrides for a session, and it is parked where the board can't carry P25
+// The repeater check (docs/spec/p25.md 7.5): on a repeater channel with the flag, PTT keys up a header and a terminator
+// and transmits only once the repeater is heard on the RX NAC; without an answer, two key-ups and a refusal
+static void test_p25_rpt(void)
+{
+	static char buf[4096];
+	radio_p25_stats_t st;
+
+	setup_codeplug_p25();
+	add(3, "P25 rptr", 446100000, RADIO_MODE_DMR, false, 2);
+	chans[3].tx_hz = 451100000;
+	chans[3].kind = CODEPLUG_KIND_P25;
+	chans[3].system = 0xFF;
+	stored_p25[3] = (p25_conv_cfg_t){ .conv = { 0x2A0, 0x2A1, P25_SQUELCH_NORMAL, true }, .unit_id = 1234567,
+					  .target = 201, .target_unit = false, .talkaround = false };
+	start();
+	p25_defaults();
+	req(RREQ_ZONE_POS, 2);
+	CHECK(sm.view.ch.mode == RADIO_MODE_P25 && radio_p25_rpt_check());
+	p25_view_text(buf, sizeof buf);
+	CHECK(strstr(buf, "p25.rpt_check=1\np25.rpt_keyups=0\np25.rpt_heard=0\np25.rpt_none=0\n") != NULL);
+
+	// Nothing answers: two key-ups of a header and a terminator (no voice, not the operator's transmission), then
+	// refused until PTT is let go
+	far_repeater = false;
+	far_begin(0x2A0, 1001, false, 201);
+	run(100);
+	int calls = hw.tx_calls, offs = hw.tx_off_calls;
+	req(RREQ_PTT, 1);
+	run(20);
+	CHECK(hw.tx_calls == calls + 1 && hw.keyed && hw.tx_hz == 451100000 && sm.view.state != RS_TX);
+	run(300);
+	CHECK(!hw.keyed && hw.tx_off_calls == offs + 1 && far_heard.starts == 1 && far_heard.ends == 1 &&
+	      far_heard.voice == 0 && far_heard.call.nac == 0x2A1 && far_heard.call.lc.tgid == 201);
+	run(600);
+	CHECK(hw.tx_calls == calls + 2 && far_heard.ends == 2);
+	run(600);
+	CHECK(sm.view.state == RS_TX_DENIED && sm.view.tx_deny == TXDENY_NO_REPEATER && !hw.keyed && hw.tx_calls == calls + 2);
+	run(2000);
+	CHECK(sm.view.state == RS_TX_DENIED && hw.tx_calls == calls + 2);
+	req(RREQ_PTT, 0);
+	run(100);
+	CHECK(sm.view.state == RS_IDLE);
+	radio_p25_stats(&st);
+	CHECK(st.rpt_keyups == 2 && st.rpt_heard == 0 && st.rpt_none == 1 && st.tx_calls == 0);
+
+	// A repeater with a hang time answers the first key-up: the talk permit, then the call, on air until released
+	far_repeater = true;
+	far_begin(0x2A0, 1001, false, 201);
+	run(100);
+	calls = hw.tx_calls;
+	req(RREQ_PTT, 1);
+	run(150);
+	CHECK(hw.tx_calls == calls + 1 && sm.view.state != RS_TX);	// the key-up, then listening
+	run(600);
+	CHECK(sm.view.state == RS_TX && hw.keyed && hw.tx_calls == calls + 2);
+	CHECK(!hw.led[LED_GREEN]);	// the answer was not shown as a reception
+	run(1000);
+	CHECK(far_heard.starts == 2 && far_heard.voice >= 9 && far_heard.call.nac == 0x2A1);
+	far_rep_ms = 1000;	// its tail after the call: a hang time
+	req(RREQ_PTT, 0);
+	for (int i = 0; i < 100 && hw.keyed; i++) {
+		run(10);
+	}
+	CHECK(!hw.keyed && sm.view.state != RS_TX);
+	radio_p25_stats(&st);
+	CHECK(st.rpt_keyups == 3 && st.rpt_heard == 1 && st.rpt_none == 1 && st.tx_calls == 1);
+
+	// Pressed again while the repeater's tail is on the air: it is up, so no key-up, the permit and the call at once
+	run(300);
+	far_rep_ms = 300;
+	calls = hw.tx_calls;
+	req(RREQ_PTT, 1);
+	run(500);		// the talk permit plays first
+	CHECK(sm.view.state == RS_TX && hw.keyed && hw.tx_calls == calls + 1);
+	req(RREQ_PTT, 0);
+	run(1500);
+	CHECK(sm.view.state == RS_IDLE && !hw.keyed);
+	radio_p25_stats(&st);
+	CHECK(st.rpt_keyups == 3 && st.tx_calls == 2);
+
+	// Let go while it listens: nothing more goes out
+	calls = hw.tx_calls;
+	far_repeater = false;
+	req(RREQ_PTT, 1);
+	run(200);
+	req(RREQ_PTT, 0);
+	run(1500);
+	CHECK(hw.tx_calls == calls + 1 && sm.view.state == RS_IDLE && !hw.keyed);
+
+	// A talkaround channel never checks: PTT keys at once
+	stored_p25[3].talkaround = true;
+	req(RREQ_ZONE_POS, 1);
+	req(RREQ_ZONE_POS, 2);
+	CHECK(!radio_p25_rpt_check());
+	calls = hw.tx_calls;
+	req(RREQ_PTT, 1);
+	CHECK(sm.view.state == RS_TX && hw.tx_calls == calls + 1);
+	req(RREQ_PTT, 0);
+	run(600);
+	CHECK(sm.view.state == RS_IDLE);
+	far_repeater = false;
+	far_stop();
+	stored_p25[3] = (p25_conv_cfg_t){ 0 };
+}
+
 static void test_p25_stored(void)
 {
 	static char buf[4096];
@@ -10243,6 +10371,7 @@ static void test_p25(void)
 #endif
 	test_p25_rx();
 	test_p25_stored();
+	test_p25_rpt();
 #if CONFIG_SCAN
 	test_p25_scan();
 #if CONFIG_DUAL_WATCH
