@@ -160,6 +160,8 @@ typedef enum { RADIO_BATT_OK, RADIO_BATT_LOW, RADIO_BATT_CRITICAL } radio_batt_t
 #define RADIO_DTMF_MIN_MS	100	// shortest tone: a quick tap still decodes
 #define RADIO_DTMF_GAP_MS	60	// shortest pause between two digits: the same digit twice decodes as two
 #define RADIO_DTMF_SHOWN	8	// digits of this transmission the view keeps (the TX screen shows them)
+#define RADIO_DTMF_LEAD_MS	300	// DTMF contact (3.7b): key-up to its first digit, so the far receiver's squelch and tone are open
+#define RADIO_DTMF_CODE_MAX	16	// a DTMF contact's digits (CODEPLUG_DTMF_CODE_LEN)
 
 #if CONFIG_DMR
 #define RADIO_ALIAS_MAX		31	// talker alias characters (DMR_TA_TEXT_MAX)
@@ -543,6 +545,7 @@ typedef struct {
 	char dtmf;		// the digit sounding, 0 = none
 	char dtmf_digits[RADIO_DTMF_SHOWN + 1];	// the last digits sent in this transmission (oldest first)
 	uint16_t dtmf_sent;	// digits sent since start-up
+	uint8_t dtmf_contact;	// the DTMF contact sent at the start of each FM transmission (CONFIG_DTMF_CONTACTS; 3.7b), 0 = none
 	bool vox_keyed;		// TX keyed by VOX
 	bool vox_on;		// VOX listens on this channel (the settings' vox, the channel, an FM channel)
 	bool rx_sleeping;	// battery save: the receiver is off for now
@@ -837,6 +840,9 @@ void radio_req_tone_burst_key(bool down);
 // A DTMF key down / up (CONFIG_DTMF; radio-features.md 3.7): digit '0'-'9', '*', '#', 'A'-'D'. Ignored unless the
 // view's dtmf_ready; the tone lasts at least RADIO_DTMF_MIN_MS. The input task sends the keypad's edges (any task)
 void radio_req_dtmf(char digit, bool down);
+// Pick the codeplug DTMF contact n to send at the start of every FM transmission, 0 = none (CONFIG_DTMF_CONTACTS;
+// radio-features.md 3.7b). A contact that is empty or has no code clears the choice. Not kept over a restart
+void radio_req_dtmf_contact(uint8_t n);
 // The view's dtmf_ready as last published, cheap for the input task (false without CONFIG_DTMF)
 bool radio_dtmf_ready(void);
 // Speaker volume steps (radio-features.md 4.2): 0 (mute) .. RADIO_VOLUME_MAX, passed to hal_radio_t.volume() as a

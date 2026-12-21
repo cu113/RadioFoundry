@@ -206,6 +206,15 @@ bool codeplug_set_aprs_ssid(uint8_t n, uint8_t ssid);
 bool codeplug_set_aprs_freq(uint8_t n, uint32_t hz);
 #endif
 
+#if CONFIG_DTMF_CONTACTS
+// An open-firmware codeplug DTMF contact (open-firmware-cps.md 7.3.7): a name and up to 16 digits
+#define CODEPLUG_DTMF_CONTACTS	63
+#define CODEPLUG_DTMF_CODE_LEN	16
+// Contact n (1..CODEPLUG_DTMF_CONTACTS): its name and its code as text ("0"-"9", "A"-"D", "*", "#"); either may be
+// NULL. false when the record is empty, its code is empty, or there is no open-firmware codeplug
+bool codeplug_dtmf_contact(uint8_t n, char name[CODEPLUG_NAME_LEN + 1], char code[CODEPLUG_DTMF_CODE_LEN + 1]);
+#endif
+
 // Re-read everything after the image was written underneath (the CPS); bumps the serial
 codeplug_source_t codeplug_reload(void);
 // The same after a new codeplug was written (a CPS session or commit, a TFTP write): the acceptance goes with the old one

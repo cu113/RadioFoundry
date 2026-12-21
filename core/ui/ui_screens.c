@@ -567,6 +567,11 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 		lx = gfx_text(f, lx + f->w, ty, ui_split_word(v->split), swarn);
 	else if (v->monitor && !v->aprs_tx && strip_fits(f, lx, rx, "MON"))
 		lx = gfx_text(f, lx + f->w, ty, "MON", swarn);
+#if CONFIG_DTMF_CONTACTS
+	// A DTMF contact goes out at each PTT (Tools > DTMF, radio-features.md 3.7b): on FM, where it is sent
+	else if (v->dtmf_contact != 0 && v->ch.mode == RADIO_MODE_FM && !v->aprs_tx && strip_fits(f, lx, rx, "DTMF"))
+		lx = gfx_text(f, lx + f->w, ty, "DTMF", swarn);
+#endif
 #if CONFIG_USB_NETWORK && CONFIG_HOSTLINK
 	// USB as a network adapter (Tools > USB network): the serial tools are off. IP, and once the PC has the link up an
 	// up and a down arrow right after it, as a phone shows its data link. The arrows stand close, each head beside the

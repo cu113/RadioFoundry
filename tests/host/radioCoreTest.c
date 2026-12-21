@@ -4860,6 +4860,7 @@ void radio_req_zone(uint16_t index) { req(RREQ_ZONE, index); }
 void radio_req_scan_vfo(uint32_t lo, uint32_t hi) { (void)lo; (void)hi; }
 void radio_req_tone_burst(bool on, uint32_t max_ms) { (void)on; (void)max_ms; }
 void radio_req_dtmf(char digit, bool down) { req(RREQ_DTMF, (uint8_t)digit | (down ? 0x100 : 0)); }
+void radio_req_dtmf_contact(uint8_t n) { req(RREQ_DTMF_CONTACT, n); }
 bool radio_dtmf_ready(void) { return sm.view.dtmf_ready; }
 radio_state_t radio_get_state(void) { return (radio_state_t)sm.view.state; }
 input_inject_t input_inject_ptt(bool down, uint32_t max_ms) { (void)down; (void)max_ms; return INPUT_INJ_OK; }

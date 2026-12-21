@@ -5945,6 +5945,91 @@ static void test_dtmf(void)
 	board.radio = &fake_radio;
 }
 
+#if CONFIG_DTMF_CONTACTS
+// DTMF contacts (radio-features.md 3.7b): the picked contact's code goes out at every FM key-up, RADIO_DTMF_LEAD_MS
+// after DTMF is ready, with the keys' tone and gap lengths; keys wait for the code; a release cuts the code and the
+// next transmission sends it whole again; an empty contact or 0 clears the pick
+static void test_dtmf_contact(void)
+{
+	start();
+	CHECK(sm.view.dtmf_contact == 0);
+	req(RREQ_DTMF_CONTACT, 2);	// empty: no pick
+	CHECK(sm.view.dtmf_contact == 0);
+	req(RREQ_DTMF_CONTACT, 1);
+	CHECK(sm.view.dtmf_contact == 1 && hw.dtmf_calls == 0);
+	// Each key-up: nothing during the lead, then the four digits
+	for (int tx = 0; tx < 2; tx++) {
+		int first = hw.dtmf_n;
+		req(RREQ_PTT, 1);
+		run(RADIO_DTMF_LEAD_MS - RADIO_POLL_MS);
+		CHECK(sm.view.dtmf_ready && hw.dtmf_n == first);
+		dtmf('5', true);	// a key while the code waits or goes out: dropped
+		dtmf('5', false);
+		run(4 * (RADIO_DTMF_MIN_MS + RADIO_DTMF_GAP_MS) + 4 * RADIO_POLL_MS);
+		CHECK(hw.dtmf == 0 && hw.dtmf_n == first + 4 && memcmp(&hw.dtmf_log[first], "12*#", 4) == 0);
+		CHECK(strcmp(sm.view.dtmf_digits, "12*#") == 0);
+		for (int i = first; i < first + 4; i++) {
+			CHECK(hw.dtmf_off[i] - hw.dtmf_on[i] >= RADIO_DTMF_MIN_MS);
+			CHECK(i == first || hw.dtmf_on[i] - hw.dtmf_off[i - 1] >= RADIO_DTMF_GAP_MS);
+		}
+		// Once sent, the keys work again
+		dtmf('9', true);
+		CHECK(hw.dtmf == '9');
+		dtmf('9', false);
+		run(RADIO_DTMF_MIN_MS + RADIO_POLL_MS);
+		req(RREQ_PTT, 0);
+		run(300);
+		CHECK(sm.view.state == RS_IDLE && sm.view.dtmf_contact == 1);
+	}
+	// Released partway: the rest goes, and the next key-up sends the whole code
+	int first = hw.dtmf_n;
+	req(RREQ_PTT, 1);
+	run(RADIO_DTMF_LEAD_MS + RADIO_DTMF_MIN_MS + RADIO_POLL_MS);
+	req(RREQ_PTT, 0);
+	CHECK(hw.dtmf == 0);
+	run(300);
+	int cut = hw.dtmf_n - first;
+	CHECK(cut >= 1 && cut < 4);
+	first = hw.dtmf_n;
+	req(RREQ_PTT, 1);
+	run(RADIO_DTMF_LEAD_MS + 4 * (RADIO_DTMF_MIN_MS + RADIO_DTMF_GAP_MS) + 4 * RADIO_POLL_MS);
+	CHECK(hw.dtmf_n == first + 4 && memcmp(&hw.dtmf_log[first], "12*#", 4) == 0);
+	// Picked during a transmission: from the next one
+	req(RREQ_DTMF_CONTACT, 3);
+	run(1000);
+	CHECK(hw.dtmf_n == first + 4 && sm.view.dtmf_contact == 3);
+	req(RREQ_PTT, 0);
+	run(300);
+	// The longest code, all sixteen
+	first = hw.dtmf_n;
+	req(RREQ_PTT, 1);
+	run(RADIO_DTMF_LEAD_MS + 16 * (RADIO_DTMF_MIN_MS + RADIO_DTMF_GAP_MS) + 16 * RADIO_POLL_MS);
+	CHECK(hw.dtmf_n == first + 16 && memcmp(&hw.dtmf_log[first], "0123456789ABCD*#", 16) == 0);
+	req(RREQ_PTT, 0);
+	run(300);
+	// Off: nothing at key-up
+	req(RREQ_DTMF_CONTACT, 0);
+	CHECK(sm.view.dtmf_contact == 0);
+	first = hw.dtmf_n;
+	req(RREQ_PTT, 1);
+	run(2000);
+	CHECK(hw.dtmf_n == first);
+	req(RREQ_PTT, 0);
+	run(300);
+	// A DMR channel: the pick stays, nothing is sent
+	req(RREQ_DTMF_CONTACT, 1);
+	req(RREQ_ZONE_POS, 5);
+	run(50);
+	req(RREQ_PTT, 1);
+	run(2000);
+	CHECK(sm.view.state == RS_TX && hw.dtmf_n == first && sm.view.dtmf_contact == 1);
+	req(RREQ_PTT, 0);
+	run(300);
+	req(RREQ_ZONE_POS, 0);
+	run(50);
+}
+#endif
+
 // DTMF and the DCS turn-off tail: the board's tone generator plays either, never both. A digit held through PTT release
 // stops before the tail starts; keys during the tail send nothing; PTT again during the tail brings DTMF back
 static void test_dtmf_tail(void)
@@ -6158,6 +6243,9 @@ int main(void)
 	test_burst_power_off();
 	test_burst_stray_up();
 	test_dtmf();
+#if CONFIG_DTMF_CONTACTS
+	test_dtmf_contact();
+#endif
 	test_subtone_tail();
 	test_dtmf_tail();
 	test_tot_tones_and_clamps();

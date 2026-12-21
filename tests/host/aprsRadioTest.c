@@ -319,6 +319,15 @@ bool codeplug_zone(uint16_t i, zone_t *out)
 	return true;
 }
 void codeplug_radio_name(char out[CODEPLUG_NAME_LEN + 1]) { memcpy(out, cp_name, sizeof(cp_name)); }
+#if CONFIG_DTMF_CONTACTS
+bool codeplug_dtmf_contact(uint8_t n, char name[CODEPLUG_NAME_LEN + 1], char code[CODEPLUG_DTMF_CODE_LEN + 1])
+{
+	(void)n;
+	(void)name;
+	(void)code;
+	return false;
+}
+#endif
 bool codeplug_aprs(uint8_t n, codeplug_aprs_t *out)
 {
 	memset(out, 0, sizeof(*out));

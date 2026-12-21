@@ -6681,11 +6681,20 @@ static void dtmf_poll(radio_sm_t *sm, uint32_t now_ms)
 	}
 	if (!sm->view.dtmf_ready) {
 		sm->view.dtmf_ready = true;
+		sm->dtmf_ready_ms = now_ms;
 		changed(sm);
 	}
 	if (sm->view.dtmf != 0 && !sm->dtmf_held && now_ms - sm->dtmf_on_ms >= RADIO_DTMF_MIN_MS) {
 		dtmf_end(sm, now_ms);
 	}
+#if CONFIG_DTMF_CONTACTS
+	// The DTMF contact's code (3.7b): after the lead, one digit at a time through the same timing as a key tapped
+	if (sm->dtmf_code[sm->dtmf_code_i] != 0 && sm->view.dtmf == 0 && sm->dtmf_next == 0 &&
+			now_ms - sm->dtmf_ready_ms >= RADIO_DTMF_LEAD_MS) {
+		sm->dtmf_next = sm->dtmf_code[sm->dtmf_code_i++];
+		sm->dtmf_next_held = false;
+	}
+#endif
 	if (sm->view.dtmf == 0 && sm->dtmf_next != 0 &&
 			(sm->dtmf_off_ms == 0 || now_ms - sm->dtmf_off_ms >= RADIO_DTMF_GAP_MS)) {
 		char d = sm->dtmf_next;
@@ -6712,6 +6721,11 @@ static void dtmf_key(radio_sm_t *sm, char digit, bool down, uint32_t now_ms)
 	if (!dtmf_valid(digit) || !dtmf_allowed(sm)) {
 		return;
 	}
+#if CONFIG_DTMF_CONTACTS
+	if (sm->dtmf_code[sm->dtmf_code_i] != 0) {
+		return;		// the contact's code is still going out: a key would land in the middle of it
+	}
+#endif
 	activity(sm, now_ms);
 	if (sm->view.dtmf == digit && sm->dtmf_held) {
 		return;		// the same key again (a repeated edge)
@@ -6726,6 +6740,26 @@ static void dtmf_key(radio_sm_t *sm, char digit, bool down, uint32_t now_ms)
 	sm->dtmf_next_held = true;
 	dtmf_poll(sm, now_ms);
 }
+
+#if CONFIG_DTMF_CONTACTS
+// RREQ_DTMF_CONTACT: the contact whose code goes out at the start of each FM transmission, 0 = none. Read once here,
+// so a transmission never waits on the codeplug. A pick during a transmission takes effect from the next one
+static void dtmf_contact(radio_sm_t *sm, uint8_t n)
+{
+	char code[CODEPLUG_DTMF_CODE_LEN + 1];
+	if (n == 0 || !codeplug_dtmf_contact(n, NULL, code)) {
+		n = 0;
+		code[0] = 0;
+	}
+	_Static_assert(CODEPLUG_DTMF_CODE_LEN == RADIO_DTMF_CODE_MAX, "a contact's code fits the radio core's copy");
+	memcpy(sm->dtmf_code, code, sizeof(sm->dtmf_code));
+	sm->dtmf_code_i = sm->view.state == RS_TX ? (uint8_t)strlen(code) : 0;
+	if (sm->view.dtmf_contact != n) {
+		sm->view.dtmf_contact = n;
+		changed(sm);
+	}
+}
+#endif
 #else
 static inline void dtmf_cancel(radio_sm_t *sm, uint32_t now_ms) { (void)sm; (void)now_ms; }
 #endif
@@ -6747,6 +6781,9 @@ static void fm_tx_end(radio_sm_t *sm, bool keyed, uint32_t now_ms)
 	dtmf_cancel(sm, now_ms);
 #if CONFIG_DTMF
 	sm->view.dtmf_digits[0] = 0;
+#endif
+#if CONFIG_DTMF_CONTACTS
+	sm->dtmf_code_i = 0;	// the next transmission sends the whole code again
 #endif
 	if (sm->view.state == RS_TX && !keyed) {
 #if CONFIG_SUBTONE
@@ -9446,6 +9483,7 @@ static const uint8_t req_flags[RREQ_COUNT] = {
 	[RREQ_VOLUME_OVERRIDE] = RQ_ALERT,
 	[RREQ_VOLUME_HOLD] = RQ_ALERT,
 	[RREQ_DMR_FOCUS] = RQ_KEEP_APRS | RQ_KEEP_ROAM,
+	[RREQ_DTMF_CONTACT] = RQ_KEEP_APRS | RQ_KEEP_ROAM,
 	[RREQ_SETTINGS] = RQ_KEEP_APRS | RQ_KEEP_ROAM,
 	[RREQ_RETUNE] = RQ_KEEP_APRS,
 	[RREQ_ROAM] = RQ_KEEP_ROAM,
@@ -10315,6 +10353,9 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 #endif
 #if CONFIG_DTMF
 	case RREQ_DTMF: dtmf_key(sm, (char)(req->arg & 0xFF), (req->arg & 0x100) != 0, now_ms); break;
+#endif
+#if CONFIG_DTMF_CONTACTS
+	case RREQ_DTMF_CONTACT: dtmf_contact(sm, (uint8_t)req->arg); break;
 #endif
 #if CONFIG_P25
 	case RREQ_P25_SET: p25_set_request(sm); break;

@@ -1567,6 +1567,51 @@ bool codeplug_set_aprs_freq(uint8_t n, uint32_t hz)
 }
 #endif
 
+#if CONFIG_DTMF_CONTACTS
+// DTMF contact records (open-firmware-cps.md 7.3.7): a 16-byte name, then one digit per byte ended by 0xFF
+#define DTMF_BASE	EE(0x2F88u)
+#define DTMF_SIZE	0x20u
+
+bool codeplug_dtmf_contact(uint8_t n, char name[CODEPLUG_NAME_LEN + 1], char code[CODEPLUG_DTMF_CODE_LEN + 1])
+{
+	static const char digits[16] = "0123456789ABCD*#";
+	uint8_t b[DTMF_SIZE];
+	char c[CODEPLUG_DTMF_CODE_LEN + 1];
+	unsigned len = 0;
+	if (name != NULL) {
+		name[0] = '\0';
+	}
+	if (code != NULL) {
+		code[0] = '\0';
+	}
+	if (n < 1 || n > CODEPLUG_DTMF_CONTACTS) {
+		return false;
+	}
+	storage_lock();
+	bool ok = source == CODEPLUG_OPENFW && flash_read(DTMF_BASE + (uint32_t)(n - 1u) * DTMF_SIZE, b, sizeof(b));
+	storage_unlock();
+	if (!ok || b[0] == 0xFF || b[0] == 0x00) {
+		return false;
+	}
+	// A byte past 0x0F other than the end mark is not a digit: the code ends before it, so nothing unknown is sent
+	while (len < CODEPLUG_DTMF_CODE_LEN && b[CODEPLUG_NAME_LEN + len] <= 0x0Fu) {
+		c[len] = digits[b[CODEPLUG_NAME_LEN + len]];
+		len++;
+	}
+	c[len] = '\0';
+	if (len == 0) {
+		return false;
+	}
+	if (name != NULL) {
+		copy_name(name, b, CODEPLUG_NAME_LEN);
+	}
+	if (code != NULL) {
+		memcpy(code, c, len + 1u);
+	}
+	return true;
+}
+#endif
+
 bool codeplug_set_radio_name(const char *name)
 {
 	uint8_t b[GEN_NAME_LEN];

@@ -1224,6 +1224,27 @@ bool ui_svc_write_contact(uint16_t index, const contact_t *c)
 }
 #endif
 
+#if CONFIG_DTMF_CONTACTS
+// DTMF contacts: 1 Gate, 2 Base, 4 Phone patch (3 empty)
+bool codeplug_dtmf_contact(uint8_t n, char name[CODEPLUG_NAME_LEN + 1], char code[CODEPLUG_DTMF_CODE_LEN + 1])
+{
+	static const char *const names[] = { "Gate", "Base", NULL, "Phone patch" };
+	static const char *const codes[] = { "1234", "*7#", NULL, "*55#0" };
+	if (n < 1 || n > 4 || names[n - 1] == NULL)
+		return false;
+	if (name != NULL)
+		strcpy(name, names[n - 1]);
+	if (code != NULL)
+		strcpy(code, codes[n - 1]);
+	return true;
+}
+
+void ui_svc_dtmf_contact(uint8_t n)
+{
+	view.dtmf_contact = codeplug_dtmf_contact(n, NULL, NULL) ? n : 0;
+}
+#endif
+
 bool codeplug_contact(uint16_t index, contact_t *out)
 {
 	for (uint8_t i = 0; i < n_ct_edits; i++) {
