@@ -1847,6 +1847,7 @@
  "editor.col.squelch": "静噪",
  "editor.col.vox": "允许 VOX",
  "editor.col.tone_burst": "1750 Hz 突发音",
+ "editor.col.dtmf_contact": "DTMF 联系人",
  "editor.col.channel_id": "信道 DMR ID",
  "editor.col.accept_bad_crc": "接受无效 CRC",
  "editor.col.dmo": "强制直通模式",

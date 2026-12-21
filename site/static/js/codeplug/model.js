@@ -19,7 +19,7 @@ import { readHeader } from "./iddb.js";
 import { decodeArea, keyValid, recordValid, KEYS, RECORD_KEYS } from "./kv.js";
 import { decodeModes, encodeModes, syncModes, removeModes, validateModes, MODE_LIMITS } from "./channelmodes.js";
 
-const REFS = ["contact", "rxList", "aprs"];
+const REFS = ["contact", "rxList", "aprs", "dtmf"];
 
 export function decode(image) {
 	const b = image.bytes;
@@ -97,6 +97,7 @@ function linkRefs(m, c) {
 	c.contact = c.contact ? find(m.contacts, c.contact) : null;
 	c.rxList = c.rxList ? find(m.rxLists, c.rxList) : null;
 	c.aprs = c.aprs ? find(m.aprs, c.aprs) : null;
+	c.dtmf = c.dtmf ? find(m.dtmfContacts, c.dtmf) : null;
 	return c;
 }
 
@@ -139,7 +140,7 @@ const CHANNEL_KEYS = [
 	"name", "rxHz", "txHz", "mode", "power", "tot", "rxTone", "txTone", "bw", "rxOnly", "allSkip", "zoneSkip", "vox",
 	"squelch", "colorCode", "timeslot", "contact", "rxList", "aprs", "dmrId", "noBeep", "noEco", "dmo", "roam",
 	"aliasTs1", "aliasTs2", "useLocation", "lat", "lon", "sfr", "sfrA", "sfrB", "toneBurst",
-	"acceptBadCrc",
+	"acceptBadCrc", "dtmf",
 ];
 
 function flatChannel(c) {
@@ -258,7 +259,7 @@ export function newChannel(fields = {}) {
 		txTone: "", bw: 12.5, rxOnly: false, allSkip: false, zoneSkip: false, vox: false, squelch: 0, colorCode: 1,
 		timeslot: 1, contact: null, rxList: null, aprs: null, dmrId: 0, noBeep: false, noEco: false, dmo: false,
 		roam: false, aliasTs1: 0, aliasTs2: 0, useLocation: false, lat: 0, lon: 0, sfr: false, sfrA: 0, sfrB: 0,
-		toneBurst: false, acceptBadCrc: false, kind: 0, ...fields,
+		toneBurst: false, acceptBadCrc: false, dtmf: null, kind: 0, ...fields,
 	};
 }
 
@@ -280,6 +281,8 @@ export function remove(m, table, items) {
 		for (const c of [...m.channels, ...m.vfo]) if (c && gone.has(c.rxList)) c.rxList = null;
 	} else if (table === "aprs") {
 		for (const c of [...m.channels, ...m.vfo]) if (c && gone.has(c.aprs)) c.aprs = null;
+	} else if (table === "dtmfContacts") {
+		for (const c of [...m.channels, ...m.vfo]) if (c && gone.has(c.dtmf)) c.dtmf = null;
 	}
 }
 

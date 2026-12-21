@@ -1847,6 +1847,7 @@
  "editor.col.squelch": "Squelch",
  "editor.col.vox": "VOX Allowed",
  "editor.col.tone_burst": "1750 Hz Tone Burst",
+ "editor.col.dtmf_contact": "DTMF Contact",
  "editor.col.channel_id": "Channel DMR ID",
  "editor.col.accept_bad_crc": "Accept Invalid CRC",
  "editor.col.dmo": "Force Direct Mode",
