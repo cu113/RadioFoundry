@@ -31,10 +31,11 @@ typedef enum {
 	BEEP_SCAN_HOLD,		// the scan stopped on a signal (unused by default)
 	BEEP_EMERGENCY,		// DMR: someone's emergency heard (alarm or emergency call; core/dmr/dmr_emergency.h)
 	BEEP_MESSAGE,		// a text message arrived (the UI, if Settings > Sound > Message tone)
-	BEEP_TX_PERMIT_SHORT,	// DMR: talk now, played before keying (CAP_BEEP_NOT_ON_AIR): one short tone
+	BEEP_TX_PERMIT_SHORT,	// DMR: talk now, played before keying (CAP_BEEP_NOT_ON_AIR): the same sound as TX_PERMIT
 	BEEP_SWEEP,		// speaker test (debug link only): a 4 s sweep, BEEP_SWEEP_LO_HZ to BEEP_SWEEP_HI_HZ; PCM route only
 	BEEP_SYSTEM_BACK,	// a trunked system found again, the radio back on it from its fallback channel
 	BEEP_CALL_ALERT,	// DMR: a call alert paged this radio (the UI asks for it)
+	BEEP_TX_PERMIT_P25,	// P25: talk now (NXDN and YSF play TX_PERMIT)
 	BEEP_COUNT
 } beep_t;
 

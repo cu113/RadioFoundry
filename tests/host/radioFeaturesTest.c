@@ -1132,15 +1132,15 @@ static void test_beep_module(void)
 	CHECK(beep_mix(blk) && blk[20] == 1000 && !beep_mic_echo());
 	CHECK(beep_mix(blk));
 	CHECK(blk[0] == 1000 && blk[20] != 1000);
-	// 50+40+50 ms = 1120 samples = 7 blocks; the eighth is quiet, the speaker held routed BEEP_ROUTE_HOLD_BLOCKS more
+	// 4 x 40 ms = 1280 samples = 8 blocks; the ninth is quiet, the speaker held routed BEEP_ROUTE_HOLD_BLOCKS more
 	// (a board's route off drops the tail still queued: a key beep was never heard on an NXDN channel)
-	for (int i = 0; i < 6; i++) {
+	for (int i = 0; i < 7; i++) {
 		CHECK(beep_mix(blk));
 	}
 	for (int i = 0; i < AUDIO_BLOCK_SAMPLES; i++) {
 		blk[i] = 1000;
 	}
-	// The mic hears it: from the block after the first until BEEP_ECHO_BLOCKS after the last tone (the eighth was the
+	// The mic hears it: from the block after the first until BEEP_ECHO_BLOCKS after the last tone (the ninth was the
 	// first of them)
 	for (int i = 0; i < BEEP_ROUTE_HOLD_BLOCKS; i++) {
 		CHECK(beep_mix(blk) && blk[42] == 1000);
@@ -4935,9 +4935,9 @@ static void test_dmr_beeps(void)
 	CHECK(sm.view.dmr.state == RDMR_TX && b1.played == b0.played + 1 && aud.starts == starts);
 	ambe_voice_stats_t vs;
 	ambeVoiceGetStats(&vs);
-	// The permit is 7 blocks (BEEP_TX_PERMIT, 140 ms): muted from the block after the first to BEEP_ECHO_BLOCKS
+	// The permit is 8 blocks (BEEP_TX_PERMIT, 160 ms): muted from the block after the first to BEEP_ECHO_BLOCKS
 	// after the last
-	CHECK(vs.tx_mic_muted == 6 + BEEP_ECHO_BLOCKS);
+	CHECK(vs.tx_mic_muted == 7 + BEEP_ECHO_BLOCKS);
 	CHECK(v_enc_blocks - v_enc_tone == vs.tx_mic_muted && v_enc_blocks > vs.tx_mic_muted + 10);
 	CHECK(v_enc_first == 1 && v_enc_last == v_enc_blocks);
 	req(RREQ_PTT, 0);
@@ -5680,14 +5680,17 @@ static void test_sig_dmr_air(void)
 	req(RREQ_ZONE_POS, 5);
 	run(50);
 	settings(set_sig_dmr_end_air_chirp);
+	// Overflows counted before (a hold before keying fills the queue, and the transmission's start drops what it held)
+	ambe_voice_stats_t vs;
+	ambeVoiceGetStats(&vs);
+	uint32_t overflows = vs.tx_overflows;
 	req(RREQ_PTT, 1);
 	run(600);
 	CHECK(v_enc_tone == 0);
 	req(RREQ_PTT, 0);
 	run(2000);
-	ambe_voice_stats_t vs;
 	ambeVoiceGetStats(&vs);
-	CHECK(sm.view.state == RS_IDLE && v_enc_tone == 6 && vs.tx_overflows == 0 && !ambeVoiceTxToneBusy());
+	CHECK(sm.view.state == RS_IDLE && v_enc_tone == 6 && vs.tx_overflows == overflows && !ambeVoiceTxToneBusy());
 	// ... and the guard's silence after it is encoded too (the transmission ends after it, not with the tone)
 	CHECK(v_enc_blocks >= v_enc_last + SIG_AIR_END_GUARD_MS / 20);
 

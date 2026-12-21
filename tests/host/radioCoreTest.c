@@ -8275,6 +8275,67 @@ static void test_p25_tx(void)
 	far_stop();
 }
 
+// P25's own talk permit: as it keys where beeps sound in transmit, else before keying in a hold the radio still
+// receives in (CAP_BEEP_NOT_ON_AIR, CAP_BEEP_NOT_IN_FM_TX); off with the talk permit setting
+#define AIR_PERMIT_WAIT_MS	450u
+static void test_p25_permit(void)
+{
+	beep_stats_t b0, b1;
+	uint32_t caps = board.caps;
+
+	setup_codeplug_p25();
+	start();
+	p25_defaults();
+	req(RREQ_ZONE_POS, 2);
+	run(100);
+	beep_get_stats(&b0);
+	req(RREQ_PTT, 1);
+	run(10);
+	beep_get_stats(&b1);
+	CHECK(sm.view.state == RS_TX && hw.keyed && b1.played == b0.played + 1 && b1.last == BEEP_TX_PERMIT_P25);
+	req(RREQ_PTT, 0);
+	run(500);
+	CHECK(sm.view.state == RS_IDLE && !hw.keyed);
+
+	// Before keying: not keyed while the permit plays, keyed once it has, the channel checked again
+	board.caps |= CAP_BEEP_NOT_ON_AIR;
+	int calls = hw.tx_calls;
+	beep_get_stats(&b0);
+	req(RREQ_PTT, 1);
+	run(10);
+	beep_get_stats(&b1);
+	CHECK(sm.view.state != RS_TX && !hw.keyed && hw.tx_calls == calls);
+	CHECK(b1.played == b0.played + 1 && b1.last == BEEP_TX_PERMIT_P25);
+	run(AIR_PERMIT_WAIT_MS);		// the hold's longest: this fake audio path never says the tone has played
+	beep_get_stats(&b1);
+	CHECK(sm.view.state == RS_TX && hw.keyed && hw.tx_calls == calls + 1 && b1.played == b0.played + 1);
+	req(RREQ_PTT, 0);
+	run(500);
+	CHECK(sm.view.state == RS_IDLE && !hw.keyed);
+
+	// Let go while it plays: never keyed
+	req(RREQ_PTT, 1);
+	run(20);
+	req(RREQ_PTT, 0);
+	run(500);
+	CHECK(sm.view.state == RS_IDLE && !hw.keyed && hw.tx_calls == calls + 1);
+
+	// Talk permit off: keyed at once, no beep
+	ui_svc_apply(UI_SET_TALK_PERMIT, 0);
+	run(20);
+	beep_get_stats(&b0);
+	req(RREQ_PTT, 1);
+	run(10);
+	beep_get_stats(&b1);
+	CHECK(sm.view.state == RS_TX && hw.keyed && hw.tx_calls == calls + 2 && b1.played == b0.played);
+	req(RREQ_PTT, 0);
+	run(500);
+	ui_svc_apply(UI_SET_TALK_PERMIT, 1);
+	run(20);
+	board.caps = caps;
+	far_stop();
+}
+
 // PTT over a call that ends meanwhile: nothing of it stays, the radio is idle after it
 #if CONFIG_IMBE
 // The full-rate voice path's mic gate: a beep's echo is muted, unless the board's audio path has dropped the speaker
@@ -10251,6 +10312,7 @@ static void test_p25(void)
 #endif
 #endif
 	test_p25_tx();
+	test_p25_permit();
 #if CONFIG_IMBE
 	test_p25_mic_gate();
 #endif

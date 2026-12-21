@@ -23,8 +23,11 @@
 // Distinct sounds (radio users tell them apart without looking, docs/ux/survey.md)
 static const beep_seg_t p_key[] = { { 1000, 25 } };
 static const beep_seg_t p_error[] = { { 400, 150 } };
-static const beep_seg_t p_permit[] = { { 1600, 50 }, { 0, 40 }, { 1600, 50 } };
-static const beep_seg_t p_permit_short[] = { { 1600, 80 } };	// the same pitch, once: it delays keying
+// Talk permits, one sound per digital mode so the mode is heard at PTT. DMR: the notes G6 C6 G6 E6, 40 ms each, no
+// gaps (160 ms). P25: three 910 Hz pips, the last longer (150 ms). Both are short enough to play before keying
+// (CAP_BEEP_NOT_ON_AIR) unchanged
+static const beep_seg_t p_permit[] = { { 1568, 40 }, { 1047, 40 }, { 1568, 40 }, { 1319, 40 } };
+static const beep_seg_t p_permit_p25[] = { { 910, 30 }, { 0, 20 }, { 910, 30 }, { 0, 20 }, { 910, 50 } };
 static const beep_seg_t p_deny[] = { { 300, 400 } };
 static const beep_seg_t p_call_end[] = { { 1200, 50 }, { 0, 30 }, { 900, 70 } };
 static const beep_seg_t p_tot[] = { { 1000, 100 }, { 0, 100 }, { 1000, 100 } };
@@ -63,10 +66,11 @@ static const struct {
 	[BEEP_SCAN_HOLD] = PAT(p_scan_hold),
 	[BEEP_EMERGENCY] = PAT(p_emergency),
 	[BEEP_MESSAGE] = PAT(p_message),
-	[BEEP_TX_PERMIT_SHORT] = PAT(p_permit_short),
+	[BEEP_TX_PERMIT_SHORT] = PAT(p_permit),
 	[BEEP_SWEEP] = PAT(p_sweep),
 	[BEEP_SYSTEM_BACK] = PAT(p_system_back),
 	[BEEP_CALL_ALERT] = PAT(p_call_alert),
+	[BEEP_TX_PERMIT_P25] = PAT(p_permit_p25),
 };
 
 // One period of a sine, Q15

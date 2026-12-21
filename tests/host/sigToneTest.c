@@ -58,7 +58,7 @@ static void test_chain(void)
 	CHECK(!chain_set(ms));
 	hz[0] = 1234;
 	uint8_t n = sig_chain(hz, ms, SIG_EV_BEGIN, s);
-	CHECK(n == 3 && s[0].hz == 1600 && s[1].hz == 0 && s[2].hz == 1600);
+	CHECK(n == 4 && s[0].hz == 1568 && s[1].hz == 1047 && s[2].hz == 1568 && s[3].hz == 1319);
 	n = sig_chain(hz, ms, SIG_EV_END, s);
 	CHECK(n == 3 && s[0].hz == 1200 && s[2].hz == 900);
 	n = sig_chain(hz, ms, SIG_EV_IDLE, s);

@@ -1856,7 +1856,7 @@ static void tx_timer(radio_sm_t *sm, uint32_t now_ms)
 	}
 }
 
-#if CONFIG_DMR || CONFIG_SIG_TONES
+#if CONFIG_DMR || CONFIG_SIG_TONES || (CONFIG_AIR && CONFIG_BEEP)
 // A beep is playing or its audio is still in the board's buffers: a hold before keying (the DMR talk permit, the FM
 // start tone) waits for it, so none of it is left to reach the modulator
 static bool permit_busy(void)
@@ -7387,6 +7387,46 @@ static void air_stop(radio_sm_t *sm)
 // PTT on an air mode's channel, tx_check passed: the header queued, the transmitter keyed at the channel's power, the
 // provider started (hal_air.h: it keys only inside that). A refusal after the engine began ends at its AIR_TX_DONE
 // in air_tick, which switches off
+#if CONFIG_AIR && CONFIG_BEEP
+// The talk permit of P25, NXDN and YSF: each mode its own sound, so the mode is heard at PTT. A board whose beeps can't
+// sound while it transmits DMR or FM (the air modes' transmit path is one of those) plays it before keying, in a hold
+// in which the radio still receives, as the DMR permit (permit_before_key) and the FM start tone (fm_start_before_key)
+#define AIR_PREKEY_MIN_MS	40u	// the tone's first block is only queued by then (as PERMIT_HOLD_MIN_MS)
+#define AIR_PREKEY_MAX_MS	400u	// the longest permit (160 ms) and the board's buffers (as DMR_CALL_PERMIT_MAX_MS)
+
+static uint8_t air_permit_beep(const radio_sm_t *sm)
+{
+	return sm->view.ch.mode == RADIO_MODE_P25 ? BEEP_TX_PERMIT_P25 : BEEP_TX_PERMIT;
+}
+
+// Whether the permit sounds on this transmission: the talk permit setting, not on a "no beep" channel, not with the
+// host's audio
+static bool air_permit_on(const radio_sm_t *sm)
+{
+	return sm->set.talk_permit && !sm->view.ch.no_beep && !sm->host_audio;
+}
+
+static bool air_permit_early(const radio_sm_t *sm)
+{
+	return (board.caps & (CAP_BEEP_NOT_ON_AIR | CAP_BEEP_NOT_IN_FM_TX)) != 0 && air_permit_on(sm);
+}
+
+// The hold's end: the permit has played out, and the keying goes on in ptt_down's second pass, which checks the
+// channel again
+static void air_prekey_poll(radio_sm_t *sm, uint32_t now_ms)
+{
+	uint32_t held = now_ms - sm->air_pre_ms;
+	if (held < AIR_PREKEY_MIN_MS || (held < AIR_PREKEY_MAX_MS && permit_busy())) {
+		return;
+	}
+	sm->air_pre_ms = 0;
+	sm->ptt = false;
+	sm->air_pre_go = true;
+	ptt_down(sm, now_ms);
+	sm->air_pre_go = false;
+}
+#endif
+
 static void air_key(radio_sm_t *sm, uint32_t now_ms, uint32_t hz)
 {
 	static const subtone_t none = { TONE_NONE, 0 };
@@ -7433,6 +7473,11 @@ static void air_key(radio_sm_t *sm, uint32_t now_ms, uint32_t hz)
 		return;
 	}
 	air_poll(sm);			// the engine's transmit state in the view now, not at the next tick
+#if CONFIG_BEEP
+	if (sm->view.state == RS_TX && !air_permit_early(sm) && air_permit_on(sm)) {
+		beep(sm, air_permit_beep(sm));	// played while it transmits: this board's beeps sound then
+	}
+#endif
 	changed(sm);
 }
 
@@ -7731,6 +7776,16 @@ static void ptt_down(radio_sm_t *sm, uint32_t now_ms)
 		}
 #endif
 		if (!sm->air_tx) {
+#if CONFIG_BEEP
+			bool go = sm->air_pre_go;
+			sm->air_pre_go = false;
+			if (!go && air_permit_early(sm)) {
+				sm->air_pre_ms = now_ms != 0 ? now_ms : 1;	// air_prekey_poll keys once it has played
+				beep(sm, air_permit_beep(sm));
+				changed(sm);
+				return;
+			}
+#endif
 			air_key(sm, now_ms, sm->view.ch.tx_hz);
 		}		// else the last transmission is still ending: air_tick keys again once it is done
 		return;
@@ -7839,6 +7894,13 @@ static void ptt_release(radio_sm_t *sm, bool roger, uint32_t now_ms)
 #if CONFIG_SIG_TONES
 	if (sm->fm_pre_ms != 0) {
 		sm->fm_pre_ms = 0;	// let go before it keyed: nothing went on air, so no end tone
+		changed(sm);
+		return;
+	}
+#endif
+#if CONFIG_AIR && CONFIG_BEEP
+	if (sm->air_pre_ms != 0) {
+		sm->air_pre_ms = 0;	// let go during the talk permit: never keyed
 		changed(sm);
 		return;
 	}
@@ -11070,6 +11132,15 @@ void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
 #endif
 #if CONFIG_AIR
 	if (air_running() || air_mode(sm->view.ch.mode)) {
+#if CONFIG_BEEP
+		if (sm->air_pre_ms != 0) {
+			air_prekey_poll(sm, now_ms);
+			if (sm->air_pre_ms != 0) {
+				outputs(sm);
+				return;		// still playing the talk permit
+			}
+		}
+#endif
 		air_poll_tx(sm, now_ms);
 		outputs(sm);
 		return;		// the state follows the engine (air_tick)
