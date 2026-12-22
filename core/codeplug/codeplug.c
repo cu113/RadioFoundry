@@ -1584,7 +1584,7 @@ bool codeplug_set_aprs_freq(uint8_t n, uint32_t hz)
 
 bool codeplug_dtmf_contact(uint8_t n, char name[CODEPLUG_NAME_LEN + 1], char code[CODEPLUG_DTMF_CODE_LEN + 1])
 {
-	static const char digits[16] = "0123456789ABCD*#";
+	static const char digits[] = "0123456789ABCD*#";	// 16 digits and the terminator
 	uint8_t b[DTMF_SIZE];
 	char c[CODEPLUG_DTMF_CODE_LEN + 1];
 	unsigned len = 0;
