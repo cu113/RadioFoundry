@@ -145,6 +145,7 @@ channel.
 | Squelch | Normal: every call on the NAC. Selective: the talk group, calls to everyone and calls to this radio |
 | RX NAC | Network access code heard, 3 hex digits. Blank: 293. F7E receives every NAC |
 | TX NAC | Code sent. Blank: the RX NAC (293 when the RX NAC is F7E) |
+| Repeater check | Before each transmission, the radio briefly keys up and listens for the repeater on the RX NAC. The talk permit tone sounds when the repeater answers, then you can talk. If the repeater doesn't answer after two tries, the radio sounds the deny tone, shows "No repeater answered" and doesn't transmit until you release PTT. Talkaround channels skip the check |
 
 **NXDN channel:**
 

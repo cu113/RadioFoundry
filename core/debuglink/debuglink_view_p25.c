@@ -60,6 +60,9 @@ void debuglink_view_p25(const radio_view_t *v, dl_text_t *t)
 		(unsigned)c.lc_fail, (unsigned)c.es_fail, (unsigned)c.rx_chunks, (unsigned)c.tx_underruns,
 		(unsigned)c.tx_syms);
 	dl_text(t, "p25.tx_failed=%u\n", (unsigned)c.tx_failed);
+	// The repeater check (p25.md 7.5): on for this channel, then key-ups sent, answered and not
+	dl_text(t, "p25.rpt_check=%u\np25.rpt_keyups=%u\np25.rpt_heard=%u\np25.rpt_none=%u\n", radio_p25_rpt_check(),
+		(unsigned)c.rpt_keyups, (unsigned)c.rpt_heard, (unsigned)c.rpt_none);
 #if CONFIG_IMBE
 	imbe_voice_stats_t vs;
 

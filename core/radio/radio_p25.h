@@ -108,6 +108,8 @@ typedef struct {
 	uint32_t trunk_retunes, trunk_untuned, trunk_skips;
 	// Inbound bursts the follower asked: sent, and refused by the radio's transmit checks
 	uint32_t trunk_bursts, trunk_burst_refused;
+	// The repeater check (p25.md 7.5): key-ups sent, checks the repeater answered, checks it never did (PTT refused)
+	uint32_t rpt_keyups, rpt_heard, rpt_none;
 } radio_p25_stats_t;
 
 #if CONFIG_P25
@@ -187,6 +189,14 @@ void radio_p25_retuned(void);
 void radio_p25_apply(const channel_t *ch, uint16_t number, uint32_t own_id);
 // Every tick: the voice stream, the view and the counters. True when the view changed
 bool radio_p25_poll(radio_p25_view_t *v);
+
+// The repeater check (docs/spec/p25.md 7.5): on for this channel (a stored conventional channel with the flag, not
+// talkaround); the units taken on the RX NAC so far (it moves when the repeater is heard); the check's key-up, a header
+// and a terminator, then the same tx(), go, state and clear as a call
+bool radio_p25_rpt_check(void);
+uint32_t radio_p25_units_heard(void);
+bool radio_p25_tx_kerchunk(void);
+void radio_p25_rpt_result(bool heard);	// counted
 
 // Transmit, as p25_engine.h
 bool radio_p25_tx_prepare(void);

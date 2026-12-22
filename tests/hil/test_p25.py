@@ -44,6 +44,11 @@ P25 voice codec (p25v.built=0, a board with no microphone path to the MCU), PTT 
 refused with tx_deny=air_no_tx, the state never tx and no P25 call counted. Elsewhere skipped: test_p25_tx_off_air
 checks the over. The transmit tests skip on such a build.
 
+test_p25_rpt_check_no_repeater (opt-in: --allow-rf --allow-codeplug-write --p25-mhz MHz): the channel in use written
+over CPS as a stored P25 channel with the repeater check (p25.md 7.5), transmitting on --p25-mhz and receiving on
+another frequency where nothing answers. PTT held 3 s at the lowest power: two key-ups of a header and a terminator
+(p25.rpt_keyups two more, p25.rpt_none one more), then tx_deny=no_repeater; no P25 call counted.
+
 test_p25_rx_from_bench (opt-in: --allow-rf --allow-service-stop --p25-mhz MHz; the bench transmits, the radio only
 receives; the speaker plays the call's voice frames): the VFO on --p25-mhz in P25, receiving every talk group, while
 the bench's fsk4 transmitter plays a call p25tool.py gen writes: a header, RX_PAIRS LDU pairs from RX_SRC to talk
@@ -253,18 +258,21 @@ def area_with(area, key, value):
     return out + b"\xff" * (len(b) - len(out))
 
 
-def make_p25(img, number, tx_hz=None):
+def make_p25(img, number, tx_hz=None, rx_hz=None, rpt_check=False):
     """Channel number of img made a stored P25 channel: the stand-in record, then its tag. Receive only on the
-    record's frequencies, or with tx_hz a simplex channel there that transmits"""
+    record's frequencies, or with tx_hz a simplex channel there that transmits (rx_hz: received there instead, a
+    repeater pair). rpt_check: the repeater check's flag"""
     import cps_client
     _, a = cps_client.channel_addr(number)
     img[a + 0x18] = 1                   # DMR
     img[a + 0x33] |= 0x04               # receive only: the stand-in, whatever the tag allows
     if tx_hz is not None:
-        img[a + 0x10:a + 0x14] = img[a + 0x14:a + 0x18] = bcd_hz(tx_hz)
+        img[a + 0x10:a + 0x14] = bcd_hz(tx_hz if rx_hz is None else rx_hz)
+        img[a + 0x14:a + 0x18] = bcd_hz(tx_hz)
     tag = bytes([KIND_P25, 0xFF]) + name_check(img[a:a + 16]).to_bytes(2, "little") \
         + bytes([0x01 if tx_hz is not None else 0])     # flag bit 0: transmit allowed
-    block = bytes([0]) + (0x8000 | STORED_NAC).to_bytes(2, "little") * 2    # normal squelch, RX and TX NAC
+    # normal squelch (and the repeater check, bit 2), RX and TX NAC
+    block = bytes([0x04 if rpt_check else 0]) + (0x8000 | STORED_NAC).to_bytes(2, "little") * 2
     lo, hi = cps_client.SETTINGS_AREA
     img[lo:hi] = area_with(img[lo:hi], KEY_CH_TAG + number - 1, tag + block)
 
@@ -510,6 +518,55 @@ def test_p25_stored_channel_tx(radio, sdr_bench, backup_dir, pytestconfig):
     radio.wait_for(lambda x: x.get("ch.kind") == kind0 and x.get("p25.on") != "1", 5.0,
                    sections=("core", "channel", "p25"), what="the channel back as it was, P25 stopped")
     check_over(p25_decode(job), STORED_NAC, tg, src, v.get("p25.run.unit_call") != "1", grew)
+
+
+@pytest.mark.feature("p25")
+@pytest.mark.radio_tx
+@pytest.mark.codeplug_write
+@pytest.mark.needs_switch("IMBE")
+def test_p25_rpt_check_no_repeater(radio, backup_dir, pytestconfig):
+    mhz = rig(pytestconfig, "p25-mhz")
+    hz = round(mhz * 1e6)
+    rx = hz - 5_000_000 if hz > 400_000_000 else hz + 600_000    # a repeater pair's input and output, nothing there
+    p25_ready(radio)
+    p25_can_tx(radio)
+    import cps_client
+    from test_cps import codeplug_edited, read_backup, stored_channel
+    regions = cps_client.REGIONS["radio"]
+    probe, _ = read_backup(radio, backup_dir, "p25rptprobe", regions)
+    lo, hi = cps_client.SETTINGS_AREA
+    if cps_client.area_state(probe[lo:hi]) != "valid":
+        skip("state", "the codeplug settings area isn't valid: the restore couldn't take the tag back")
+    number = stored_channel(radio, probe)
+    kind0 = radio.view(["channel"]).get("ch.kind")
+    with codeplug_edited(radio, backup_dir, lambda img: make_p25(img, number, hz, rx, rpt_check=True), "p25rpt",
+                         regions):
+        v = radio.wait_for(lambda x: x.get("ch.kind") == str(KIND_P25) and x.get("p25.on") == "1", 5.0,
+                           sections=("core", "channel", "p25"), what="the stored P25 channel running")
+        if v.get("rx_hz") != str(rx) or v.get("tx_hz") != str(hz):
+            skip("state", f"the channel is on {v.get('rx_hz')} / {v.get('tx_hz')}, not {rx} / {hz}")
+        assert v.get("p25.run.talkaround") == "2" and v.get("p25.rpt_check") == "1", v
+        radio.lowest_power()
+        n0 = {k: as_int(v.get(f"p25.{k}")) or 0 for k in ("rpt_keyups", "rpt_none", "rpt_heard", "tx_calls")}
+        deny = None
+        radio.link.ptt(True, 4000)
+        try:
+            end = time.monotonic() + 3.0
+            while time.monotonic() < end:
+                c = radio.core()
+                assert str(c.get("state", "")).lower() != "tx", "the call keyed with no repeater answering"
+                deny = c.get("tx_deny") or deny
+                time.sleep(0.1)
+        finally:
+            radio.link.ptt(False)
+        p = radio.view(["p25"])
+        grew = {k: (as_int(p.get(f"p25.{k}")) or 0) - n0[k] for k in n0}
+        if grew["rpt_heard"]:
+            skip("state", f"something on {rx} Hz answered on NAC {STORED_NAC:#x}: not a quiet frequency")
+        assert grew == {"rpt_keyups": 2, "rpt_none": 1, "rpt_heard": 0, "tx_calls": 0}, grew
+        assert deny == "no_repeater", f"tx_deny {deny!r}, not no_repeater"
+    radio.wait_for(lambda x: x.get("ch.kind") == kind0 and x.get("p25.on") != "1", 5.0,
+                   sections=("core", "channel", "p25"), what="the channel back as it was, P25 stopped")
 
 
 # --- Receive: a call the bench plays ---
