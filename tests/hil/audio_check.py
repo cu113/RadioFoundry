@@ -44,12 +44,14 @@ SWEEP_HZ = -1           # beep_patterns' hz for the sweep segment (beep.h BEEP_H
 
 def beep_patterns(root=ROOT):
     """The beep patterns from core/radio/beep.c, so the tests copy none: {name: [(hz, ms), ...]} with the
-    debug link's names (BEEP_TX_PERMIT -> tx_permit); hz 0 is a silence, SWEEP_HZ the speaker test's sweep."""
+    debug link's names (BEEP_TX_PERMIT -> tx_permit); hz 0 is a silence, SWEEP_HZ the speaker test's sweep. A tone
+    with its octave below (BEEP_HZ_OCTAVE) is given as that lower tone: the hz asked for is its 2nd harmonic."""
     src = open(os.path.join(root, "core", "radio", "beep.c")).read()
     tables = {}
     for name, body in re.findall(r"static const beep_seg_t (p_\w+)\[\]\s*=\s*\{(.*?)\};", src, re.S):
-        tables[name] = [(SWEEP_HZ if h == "BEEP_HZ_SWEEP" else int(h), int(m))
-                        for h, m in re.findall(r"\{\s*(\d+|BEEP_HZ_SWEEP)\s*,\s*(\d+)\s*\}", body)]
+        tables[name] = [(SWEEP_HZ if h == "BEEP_HZ_SWEEP" else int(h) // 2 if octave else int(h), int(m))
+                        for h, octave, m in re.findall(
+                            r"\{\s*(\d+|BEEP_HZ_SWEEP)(\s*\|\s*BEEP_HZ_OCTAVE)?\s*,\s*(\d+)\s*\}", body)]
     out = {}
     for beep, table in re.findall(r"\[BEEP_(\w+)\]\s*=\s*PAT\((p_\w+)\)", src):
         out[beep.lower()] = tables[table]
@@ -284,7 +286,7 @@ def check_tones(x, fs, segs, search=None, dur_tol_ms=10.0, ripple_db=12.0, step_
     expect = i0
     prev = None
     win_half = WIN_MS / 2 / HOP_MS
-    for hz, ms in segs:
+    for k, (hz, ms) in enumerate(segs):
         span = ms / 1000 / hop
         if hz == 0:
             expect += span
@@ -310,6 +312,9 @@ def check_tones(x, fs, segs, search=None, dur_tol_ms=10.0, ripple_db=12.0, step_
             plateau = float(np.median(lv[mid_a:mid_b])) if mid_b > mid_a else float(lv[int(s + span / 2)])
             e_lo = int(s + span * 0.5)
             e_hi = int(min(s + span + (long_tol_ms + WIN_MS / 2) / HOP_MS, n - 2))
+            # never as far as the next tone's fall: short tones with short gaps (a pip train) would take it for this one's
+            if k + 2 < len(segs) and segs[k + 1][0] == 0 and segs[k + 2][0] != 0:
+                e_hi = min(e_hi, int(s + span + (segs[k + 1][1] + segs[k + 2][1] / 2) / 1000 / hop))
             if e_hi > e_lo + 1:
                 e = e_lo + int(np.argmin(d[e_lo:e_hi])) + 0.5
                 e, t.fade_db = _past_fade(lv, d, e, int(s + span - (dur_tol_ms + WIN_MS / 2) / HOP_MS), e_hi, win_half,

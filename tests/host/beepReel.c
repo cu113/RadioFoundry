@@ -79,8 +79,9 @@ typedef struct {
 // channel 1 (DMR), with key beep on. The TX timeout and the battery drain are sped up so the reel doesn't sit waiting.
 //
 // Nothing ties these steps to the radio core. If you change when core/radio/radio_sm.c plays a beep, update the
-// matching step here. The calls are in dmr_follow() (TX_PERMIT, TX_PERMIT_SHORT, CALL_END), tx_timer() (TOT_WARN), deny() (TX_DENY),
-// battery_poll() (BATTERY_CRIT), scan_service() (SCAN_HOLD), emergency_tick() (EMERGENCY) and t3_tick() (SYSTEM_BACK).
+// matching step here. The calls are in dmr_follow() (TX_PERMIT, TX_PERMIT_SHORT, TX_PERMIT_DMR_ENC, CALL_END), air_key() and ptt_down()
+// (TX_PERMIT_P25, TX_PERMIT_NXDN, TX_PERMIT_YSF), tx_timer() (TOT_WARN), deny() (TX_DENY), battery_poll() (BATTERY_CRIT), scan_service() (SCAN_HOLD),
+// emergency_tick() (EMERGENCY) and t3_tick() (SYSTEM_BACK).
 static const step_t steps[] = {
 	{ "Browse the menu", "ok down down back", NULL, true, false, 0 },
 	{ "Group call heard", "rx:9991234,91,g,Q1AAA_Joe", NULL, false, true, 700 },
@@ -90,6 +91,14 @@ static const step_t steps[] = {
 	{ NULL, "timeout", "TX_DENY", false, false, 800 },
 	{ NULL, "pttup", NULL, false, true, 300 },
 	{ "Reply, permit before keying (radios with CAP_BEEP_NOT_ON_AIR)", "pttdown", "TX_PERMIT_SHORT", false, false, 600 },
+	{ NULL, "pttup", NULL, false, true, 300 },
+	{ "Reply with encryption on (its own permit)", "pttdown", "TX_PERMIT_DMR_ENC", false, false, 600 },
+	{ NULL, "pttup", NULL, false, true, 300 },
+	{ "Talk on a P25 channel (its own permit)", "pttdown", "TX_PERMIT_P25", false, false, 600 },
+	{ NULL, "pttup", NULL, false, true, 300 },
+	{ "Talk on an NXDN channel (its own permit)", "pttdown", "TX_PERMIT_NXDN", false, false, 600 },
+	{ NULL, "pttup", NULL, false, true, 300 },
+	{ "Talk on a YSF channel (its own permit)", "pttdown", "TX_PERMIT_YSF", false, false, 600 },
 	{ NULL, "pttup", NULL, false, true, 300 },
 	{ "Text message", "msg:9991234,Net_starts_in_5_min", NULL, false, false, 0 },
 	{ NULL, "back", NULL, false, false, 0 },

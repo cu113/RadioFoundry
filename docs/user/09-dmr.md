@@ -264,17 +264,28 @@ hold off **PTT** even when you hear no audio. Once the slot is quiet, it becomes
 The talk permit tone tells you the radio has the channel and you can talk. Turn it off for every channel in
 **Settings > Sound > Talk permit tone**, or for one channel with the channel's **Talk permit beeps** field.
 
-Most radios play two short beeps as your voice goes on air. The radio mutes the microphone while the beeps play, so
-other stations don't hear them. Start talking after the beeps. A radio whose beeps would be transmitted plays one short
-beep just before it transmits instead ([the radio's notes](23-radios.md)):
+Each digital mode has its own tone, so you can tell the mode by ear when you press **PTT**:
+
+| Mode | Talk permit tone |
+|---|---|
+| DMR | Four quick notes, falling and rising |
+| DMR with encryption on | The same four notes, lower and fuller |
+| P25 | Three short low beeps, then a longer one after a short pause |
+| NXDN | Three quick beeps |
+| YSF | One short beep with a low tail |
+
+Most radios play the tone as your voice goes on air. The radio mutes the microphone while the tone plays, so other
+stations don't hear it. Start talking after the tone. A radio whose beeps would be transmitted plays the tone just
+before it transmits instead ([the radio's notes](23-radios.md)):
 
 | Screen | What happens |
 |---|---|
 | WAKING RPT | On a repeater channel, the radio wakes the repeater (as above) |
-| ADMITTED | The channel is yours: the beep plays while the radio is still receiving |
+| ADMITTED | The channel is yours: the tone plays while the radio is still receiving |
 | TALKING | The radio transmits. Start talking |
 
-The wait for the beep is under half a second. Releasing **PTT** during it cancels the call.
+The wait for the tone is under half a second. Releasing **PTT** during it cancels the call. On P25, NXDN and YSF
+channels the screen shows no ADMITTED step, but the radio waits for the tone the same way.
 
 The beep at the end of a call you hear is the call end tone. The channel's **Talk permit beeps** field turns it off too.
 
