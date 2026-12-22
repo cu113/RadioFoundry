@@ -231,6 +231,21 @@ bool p25_engine_tx_prepare(p25_engine_t *e)
 	return air_session_tx_prime(&e->session);
 }
 
+bool p25_engine_tx_kerchunk(p25_engine_t *e)
+{
+	p25_lc_t lc = e->cfg.tx_lc;
+
+	if (!air_session_is_open(&e->session) || !(e->session.fit & AIR_FIT_TX) || !e->cfg.silence ||
+	    air_session_tx_state(&e->session) != AIR_TX_IDLE)
+		return false;
+	lc.src = e->cfg.unit_id;
+	p25_call_tx_begin(&e->tx, e->cfg.tx_nac, &lc, e->cfg.talkaround ? P25_SS_TALKAROUND : P25_SS_UNKNOWN);
+	// Ended before the first LDU: the terminator follows the header (p25_call_tx_end), and tx_go counts no call
+	e->tx_stop = e->tx_ended = true;
+	p25_call_tx_end(&e->tx, e->cfg.silence);
+	return air_session_tx_prime(&e->session);
+}
+
 #if CONFIG_P25_TRUNK
 bool p25_engine_tx_burst(p25_engine_t *e, const uint8_t blk[P25_TSBK_BYTES])
 {

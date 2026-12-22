@@ -332,6 +332,7 @@ void radio_p25_params(const channel_t *ch, uint16_t number, uint32_t own_id, p25
 		cfg->unit_id = (set.unit_id != 0 ? set.unit_id : cc.unit_id) & 0xFFFFFFu;
 		talk_lc(&cfg->tx_lc, cc.target_unit, cc.target);
 		cfg->talkaround = cc.talkaround;
+		cfg->rpt_check = cc.conv.rpt_check;
 		return;
 	}
 	cfg->rx_nac = set.rx_nac;
@@ -1336,6 +1337,38 @@ bool radio_p25_tx_prepare(void)
 	voice_tx(true);
 	modem_pcm_tx(true);
 	return true;
+}
+
+bool radio_p25_rpt_check(void)
+{
+	p25_engine_t *e = engine();
+
+	return e != NULL && !radio_p25_trunked() && e->cfg.rpt_check && !e->cfg.talkaround;
+}
+
+uint32_t radio_p25_units_heard(void)
+{
+	p25_engine_t *e = engine();
+
+	return e != NULL ? e->rx.stats.units : 0u;
+}
+
+bool radio_p25_tx_kerchunk(void)
+{
+	p25_engine_t *e = engine();
+
+	if (e == NULL || !p25_engine_tx_kerchunk(e))
+		return false;
+	stats.rpt_keyups++;
+	return true;
+}
+
+void radio_p25_rpt_result(bool heard)
+{
+	if (heard)
+		stats.rpt_heard++;
+	else
+		stats.rpt_none++;
 }
 
 bool radio_p25_tx_go(void)

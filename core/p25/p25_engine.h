@@ -37,6 +37,8 @@ typedef struct {
 	uint32_t unit_id;	// ours: the source of what we send
 	p25_lc_t tx_lc;		// what we call: a talk group or a unit (src is set from unit_id)
 	bool talkaround;	// status symbols say direct (P25_SS_TALKAROUND); else unknown, as to a repeater
+	// The radio core's, not read here: PTT checks for the repeater before the talk permit (docs/spec/p25.md 7.5)
+	bool rpt_check;
 	const uint8_t *silence;	// a voice frame of silence (P25_IMBE_BYTES), from the vocoder
 #if CONFIG_P25_TRUNK
 	uint16_t rx_alias;	// additional simulselect supergroup, or zero
@@ -86,6 +88,9 @@ void p25_engine_set(p25_engine_t *e, const p25_engine_cfg_t *cfg);
 // operator let go: the LDU on air is finished and a terminator sent. state: AIR_TX_DONE = switch the transmitter
 // off (hal_radio_t.tx_off), then clear
 bool p25_engine_tx_prepare(p25_engine_t *e);
+// A header and a terminator, no voice (the repeater check's key-up, docs/spec/p25.md 7.5): prepare as
+// p25_engine_tx_prepare, then the same hal_radio_t.tx(), go, state and clear. Not counted as a call
+bool p25_engine_tx_kerchunk(p25_engine_t *e);
 bool p25_engine_tx_go(p25_engine_t *e);
 void p25_engine_tx_stop(p25_engine_t *e);
 void p25_engine_tx_abort(p25_engine_t *e);

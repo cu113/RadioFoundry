@@ -1564,7 +1564,13 @@ static const char *deny_action(const radio_view_t *v)
 	case TXDENY_CEASED: return TR(DENY_FIX_RELEASE_PTT, "Release PTT to talk again");
 	case TXDENY_NO_CODEC: return TR(DENY_FIX_ADD_CODEC, "Add codec with rfoundry");
 	case TXDENY_BUSY: return TR(DENY_FIX_WAIT_FOR_CALL_END, "Wait for the call to end");
-	case TXDENY_NO_REPEATER: return TR(DENY_FIX_CHECK_CC_AND_RANGE, "Check CC and range");
+	case TXDENY_NO_REPEATER:
+#if CONFIG_P25
+		if (v->ch.mode == RADIO_MODE_P25) {
+			return TR(DENY_FIX_CHECK_NAC_AND_RANGE, "Check NAC and range");	// the repeater check (p25.md 7.5)
+		}
+#endif
+		return TR(DENY_FIX_CHECK_CC_AND_RANGE, "Check CC and range");
 	case TXDENY_REJECTED:
 	case TXDENY_MODEM_FAULT:
 	case TXDENY_NO_DMR: return TR(DENY_FIX_RELEASE_AND_RETRY, "Release PTT, try again");

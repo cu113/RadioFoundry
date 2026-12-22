@@ -2055,6 +2055,8 @@
  "editor.p25.squelch1": "Selettivo: il gruppo e le chiamate a questa radio",
  "editor.p25.rx_nac": "NAC RX (esadecimale)",
  "editor.p25.tx_nac": "NAC TX (esadecimale; vuoto: quello RX)",
+ "editor.p25.rpt_check": "Verifica ripetitore",
+ "editor.p25.rpt_check_help": "Prima di ogni trasmissione, la radio trasmette per un istante e ascolta il ripetitore sul NAC RX. Il tono di permesso a parlare suona quando il ripetitore risponde; altrimenti la radio non trasmette. I canali in modalità diretta saltano la verifica.",
  "editor.p25.nac_any": "Lascia vuoto per 293, il NAC usuale. F7E riceve ogni NAC.",
  "editor.p25.unit_id": "ID unità",
  "editor.p25.unit_id_help": "Lascia vuoto per usare l'ID DMR. Un ID impostato sul canale o sul sistema ha la precedenza.",

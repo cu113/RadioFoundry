@@ -37,12 +37,12 @@ test("vectors: name check", () => {
 
 test("vectors: P25 conventional block, unit ID record", () => {
 	for (const l of vectors("p25conv")) {
-		const [b, rx, tx, sq] = l.split(" ");
-		assert.deepEqual(decodeConv(bytes(b)), { squelch: parseInt(sq, 16), rxNac: parseInt(rx, 16), txNac: parseInt(tx, 16) }, l);
+		const [b, rx, tx, sq, chk] = l.split(" ");
+		assert.deepEqual(decodeConv(bytes(b)), { squelch: parseInt(sq, 16), rxNac: parseInt(rx, 16), txNac: parseInt(tx, 16), rptCheck: chk === "1" }, l);
 	}
 	for (const l of vectors("p25enc")) {
-		const [rx, tx, sq, b] = l.split(" ");
-		assert.equal(hexOf(encodeConv({ squelch: parseInt(sq, 16), rxNac: parseInt(rx, 16), txNac: parseInt(tx, 16) })), b, l);
+		const [rx, tx, sq, chk, b] = l.split(" ");
+		assert.equal(hexOf(encodeConv({ squelch: parseInt(sq, 16), rxNac: parseInt(rx, 16), txNac: parseInt(tx, 16), rptCheck: chk === "1" })), b, l);
 	}
 	for (const l of vectors("p25unit")) {
 		const [b, dmr, unit] = l.split(" ");
@@ -103,7 +103,7 @@ function sample() {
 	m.systems.push(s1, s3);
 	numberAll(m);
 	setKind(m, conv, 2);
-	conv.params = { ...conv.params, rxNac: 0x34, squelch: 1 };
+	conv.params = { ...conv.params, rxNac: 0x34, squelch: 1, rptCheck: true };
 	setKind(m, t3, 1);
 	t3.system = s1;
 	t3.fallback = plain;
@@ -122,7 +122,7 @@ test("model: channels of every kind, systems, entries, the key and the unit ID r
 	assert.equal(by("Plain FM").kind, 0);
 	const conv = by("P25 Ops"), t3 = by("T3 Ops"), p25t = by("P25 Trunk");
 	assert.equal(conv.kind, 2);
-	assert.deepEqual(conv.params, { squelch: 1, rxNac: 0x34, txNac: 0x293 });
+	assert.deepEqual(conv.params, { squelch: 1, rxNac: 0x34, txNac: 0x293, rptCheck: true });
 	assert.equal(conv.tagTx, true);
 	assert.equal(conv.mode, "dmr");
 	assert.equal(conv.rxOnly, true);
