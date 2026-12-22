@@ -1127,8 +1127,44 @@ static void draw_place(const radio_view_t *v, const ui_state_t *s)
 		gfx_text(L->medium, x, base - L->medium->ascent, GLYPH_DOT, ui_col.warn);
 }
 
+// The channel's own frequency is what an RX-only channel's talk line shows: not on a trunked one (the frequency is the
+// system's, and the line says what the radio does there), nor in a mode this build doesn't have (the line says so)
+static bool talk_rx_only(const radio_view_t *v)
+{
+	return v->ch.rx_only && !codeplug_kind_trunked(v->ch.kind) &&
+		(v->ch.kind == CODEPLUG_KIND_NONE || codeplug_kind_built(v->ch.kind)) &&
+		(CONFIG_DMR || v->ch.mode != RADIO_MODE_DMR);
+}
+
+// "453.2125 RX only": the frequency the channel listens on, then the words in the warning color where a repeater's
+// offset goes. No arrow: PTT goes nowhere. Too wide: " MHz" goes first, then the words take the small font. The
+// frequency is never cut
+static void draw_talk_rx_only(const radio_view_t *v)
+{
+	const ui_layout_t *L = &ui_layout;
+	const font_t *f = L->medium, *wf = f;
+	const char *word = TR(WORD_RX_ONLY, "RX only");
+	char buf[20], fit[40];
+	sbuf_t b;
+	sb_init(&b, buf, sizeof buf);
+	sb_freq(&b, v->ch.rx_hz);
+	int room = gfx_width() - gfx_text_width(f, buf) - f->w;
+	int need = gfx_text_width(f, word);
+	if (need + gfx_text_width(f, " MHz") <= room)
+		sb_str(&b, " MHz");
+	else if (need > room)
+		wf = L->small;
+	int x = gfx_text(f, 0, L->talk_y, buf, ui_col.fg) + wf->w;
+	gfx_text_fit(wf, word, gfx_width() - x, fit, sizeof fit);
+	gfx_text(wf, x, L->talk_y + f->ascent - wf->ascent, fit, ui_col.warn);	// on the frequency's baseline
+}
+
 static void draw_talk(const radio_view_t *v, bool label_first)
 {
+	if (talk_rx_only(v)) {
+		draw_talk_rx_only(v);
+		return;
+	}
 #if CONFIG_DMR
 	if (v->ch.mode == RADIO_MODE_DMR) {
 		draw_talk_dmr(v, label_first);

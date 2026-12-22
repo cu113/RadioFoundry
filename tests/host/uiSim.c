@@ -44,6 +44,7 @@ static const struct { const char *name, *script; } gallery[] = {
 	{ "home_charging", "charging:on" },
 	{ "home_reply", "call:9991234,91,g" },
 	{ "home_fm", "down" },
+	{ "home_rx_only", "down chrxo:0,453212500 up down" },
 	{ "home_temporary", "down quick 1 2 up back" },
 	{ "home_vfo", "ok 4 up ok" },
 	{ "home_vfo_entry", "ok 4 up ok 4 4 6" },
