@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
+#include <math.h>
 #include "radio/sigtone.h"
 
 static int failures, checks;
@@ -58,7 +59,7 @@ static void test_chain(void)
 	CHECK(!chain_set(ms));
 	hz[0] = 1234;
 	uint8_t n = sig_chain(hz, ms, SIG_EV_BEGIN, s);
-	CHECK(n == 3 && s[0].hz == 1600 && s[1].hz == 0 && s[2].hz == 1600);
+	CHECK(n == 4 && s[0].hz == 1568 && s[1].hz == 1047 && s[2].hz == 1568 && s[3].hz == 1319);
 	n = sig_chain(hz, ms, SIG_EV_END, s);
 	CHECK(n == 3 && s[0].hz == 1200 && s[2].hz == 900);
 	n = sig_chain(hz, ms, SIG_EV_IDLE, s);
@@ -104,6 +105,18 @@ static void test_chain(void)
 	static const uint8_t tm[SIG_STEPS] = { 9, 9, 9, 9, 9, 9, 9, 9, 9, 9 };
 	n = sig_chain(zh, tm, SIG_EV_BEGIN, s);
 	CHECK(n == 10 && total_ms(s, n) == SIG_MAX_MS);
+}
+
+// The power of the hz component of a block (Goertzel), in arbitrary units
+static double tone_power(const int16_t *p, int n, int hz)
+{
+	double w = 2.0 * cos(2.0 * M_PI * hz / 8000.0), s1 = 0, s2 = 0;
+	for (int i = 0; i < n; i++) {
+		double s0 = p[i] + w * s1 - s2;
+		s2 = s1;
+		s1 = s0;
+	}
+	return s1 * s1 + s2 * s2 - w * s1 * s2;
 }
 
 // Zero crossings of a block: about 2 * hz * seconds
@@ -202,6 +215,19 @@ static void test_gen(void)
 	// after the end: zeros, and no longer "more"
 	memset(pcm, 0x55, 320);
 	CHECK(!beep_gen_block(&g, pcm, 160) && pcm[0] == 0 && pcm[159] == 0);
+
+	// a tone with its octave below: both at the same level, the pair's peak within the level asked for
+	beep_seg_t oct[] = { { 1600 | BEEP_HZ_OCTAVE, 100 } };
+	beep_gen_start(&g, oct, 1, 16000);
+	CHECK(!beep_gen_block(&g, pcm, 800));
+	peak = 0;
+	for (int i = 0; i < 800; i++) {
+		peak = abs(pcm[i]) > peak ? abs(pcm[i]) : peak;
+	}
+	double hi = tone_power(pcm + 40, 720, 1600), lo = tone_power(pcm + 40, 720, 800);
+	double off = tone_power(pcm + 40, 720, 1200);
+	CHECK(peak > 13000 && peak <= 16000);
+	CHECK(hi > lo * 0.8 && hi < lo * 1.25 && off < lo * 0.01);
 
 	// an empty sequence is done at once
 	beep_gen_start(&g, one, 0, 1000);

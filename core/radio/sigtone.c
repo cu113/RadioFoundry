@@ -11,10 +11,6 @@
 
 #define RAMP_SAMPLES	16	// 2 ms, as beep.c: no clicks
 
-// Pitches follow the beeps' (beep.c): a sequence reads as the same family of sounds
-static const beep_seg_t s_permit[] = { { 1600, 50 }, { 0, 40 }, { 1600, 50 } };
-static const beep_seg_t s_end[] = { { 1200, 50 }, { 0, 30 }, { 900, 70 } };
-
 // The outputs a record may hold: what the menu offers (an end of reception has no air copy), so a value the radio
 // would change reads as absent instead
 static bool rec_out_ok(uint8_t out, sig_event_t ev)
@@ -78,8 +74,10 @@ uint8_t sig_chain(const uint16_t hz[SIG_STEPS], const uint8_t ms10[SIG_STEPS], s
 	if (m != 0) {
 		return m;
 	}
-	const beep_seg_t *src = ev == SIG_EV_BEGIN ? s_permit : s_end;
-	m = ev == SIG_EV_BEGIN ? sizeof(s_permit) / sizeof(s_permit[0]) : sizeof(s_end) / sizeof(s_end[0]);
+	// The event's standard sound is the beep's (beep.c): the DMR talk permit or the call end
+	const beep_seg_t *src;
+	m = beep_pattern(ev == SIG_EV_BEGIN ? BEEP_TX_PERMIT : BEEP_CALL_END, &src);
+	m = m < SIG_STEPS ? m : (uint8_t)SIG_STEPS;
 	memcpy(out, src, m * sizeof(beep_seg_t));
 	return m;
 }

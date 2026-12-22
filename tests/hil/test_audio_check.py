@@ -46,7 +46,7 @@ def test_patterns_from_source():
     p = A.beep_patterns()
     assert {"key", "error", "tx_permit", "tx_deny", "call_end"} <= set(p)
     assert all(ms > 0 for segs in p.values() for _, ms in segs)
-    assert p["tx_permit"][1][0] == 0       # a silence between the two parts
+    assert p["tx_permit_p25"][1][0] == 0   # a silence between the pips
 
 
 def test_every_beep_clean():
