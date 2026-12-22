@@ -25,9 +25,14 @@ static const beep_seg_t p_key[] = { { 1000, 25 } };
 static const beep_seg_t p_error[] = { { 400, 150 } };
 // Talk permits, one sound per digital mode so the mode is heard at PTT. DMR: the notes G6 C6 G6 E6, 40 ms each, no
 // gaps (160 ms). P25: three 910 Hz pips, the last longer (150 ms). NXDN: three 1000 Hz pips, 20 ms apart (105 ms).
-// YSF: one short 1200 Hz beep (25 ms). All are short enough to play before keying (CAP_BEEP_NOT_ON_AIR) unchanged
+// YSF: one short 1200 Hz beep (25 ms). All are short enough to play before keying (CAP_BEEP_NOT_ON_AIR) unchanged.
+// DMR encrypted: the same notes, each with the octave below at about the same level. P25 ends with a 75 ms pip after
+// a 30 ms pause, which marks a clear (unencrypted) call; an encrypted P25 permit would be the first five steps alone
 static const beep_seg_t p_permit[] = { { 1568, 40 }, { 1047, 40 }, { 1568, 40 }, { 1319, 40 } };
-static const beep_seg_t p_permit_p25[] = { { 910, 30 }, { 0, 20 }, { 910, 30 }, { 0, 20 }, { 910, 50 } };
+static const beep_seg_t p_permit_enc[] = { { 1568 | BEEP_HZ_OCTAVE, 40 }, { 1047 | BEEP_HZ_OCTAVE, 40 },
+					   { 1568 | BEEP_HZ_OCTAVE, 40 }, { 1319 | BEEP_HZ_OCTAVE, 40 } };
+static const beep_seg_t p_permit_p25[] = { { 910, 30 }, { 0, 20 }, { 910, 30 }, { 0, 20 }, { 910, 50 }, { 0, 30 },
+					   { 910, 75 } };
 static const beep_seg_t p_permit_nxdn[] = { { 1000, 25 }, { 0, 20 }, { 1000, 20 }, { 0, 20 }, { 1000, 20 } };
 static const beep_seg_t p_permit_ysf[] = { { 1200, 25 } };
 static const beep_seg_t p_deny[] = { { 300, 400 } };
@@ -75,6 +80,7 @@ static const struct {
 	[BEEP_TX_PERMIT_P25] = PAT(p_permit_p25),
 	[BEEP_TX_PERMIT_NXDN] = PAT(p_permit_nxdn),
 	[BEEP_TX_PERMIT_YSF] = PAT(p_permit_ysf),
+	[BEEP_TX_PERMIT_DMR_ENC] = PAT(p_permit_enc),
 };
 
 // One period of a sine, Q15
@@ -164,11 +170,11 @@ static void tone_seg_start(void)
 			tone_at += tone_lead_ms - s->ms;
 		tone_seg++;
 		tone_lead = true;
-		tone_fn(tone_segs[tone_seg].hz, 0);
+		tone_fn(tone_segs[tone_seg].hz & BEEP_HZ_MASK, 0);
 		return;
 	}
 	tone_lead = false;
-	tone_fn(s->hz, s->hz != 0 ? tone_level : 0);
+	tone_fn(s->hz & BEEP_HZ_MASK, s->hz != 0 ? tone_level : 0);
 }
 
 void beep_tone_run(uint32_t now_ms)
@@ -179,7 +185,7 @@ void beep_tone_run(uint32_t now_ms)
 	if (tone_pending) {
 		tone_pending = false;
 		tone_at = now_ms;
-		uint16_t hz = tone_segs[0].hz;
+		uint16_t hz = tone_segs[0].hz & BEEP_HZ_MASK;
 		if (tone_lead_ms != 0 && hz != 0) {
 			tone_lead = true;
 			tone_at += tone_lead_ms;
@@ -192,7 +198,7 @@ void beep_tone_run(uint32_t now_ms)
 		if (tone_lead) {
 			tone_lead = false;
 			tone_at += tone_segs[tone_seg].ms;
-			tone_fn(tone_segs[tone_seg].hz, tone_level);
+			tone_fn(tone_segs[tone_seg].hz & BEEP_HZ_MASK, tone_level);
 			continue;
 		}
 		if (++tone_seg >= tone_n) {
@@ -428,8 +434,10 @@ static void gen_load(beep_gen_t *g)
 	const beep_seg_t *s = &g->seg[g->i];
 	g->len = g->left = (uint32_t)s->ms * (AUDIO_RATE_HZ / 1000);
 	// Phase step: hz / rate of a 2^32 turn
-	g->step = (uint32_t)(((uint64_t)s->hz << 32) / AUDIO_RATE_HZ);
+	g->step = (uint32_t)(((uint64_t)(s->hz & BEEP_HZ_MASK) << 32) / AUDIO_RATE_HZ);
 	g->dstep = 0;
+	g->step2 = (s->hz & BEEP_HZ_OCTAVE) != 0 ? g->step / 2u : 0;
+	g->phase2 = 0;
 	if (s->hz == BEEP_HZ_SWEEP && g->len != 0) {
 		g->step = (uint32_t)(((uint64_t)BEEP_SWEEP_LO_HZ << 32) / AUDIO_RATE_HZ);
 		g->dstep = (uint32_t)((((uint64_t)(BEEP_SWEEP_HI_HZ - BEEP_SWEEP_LO_HZ) << 32) / AUDIO_RATE_HZ) / g->len);
@@ -476,7 +484,17 @@ static bool beep_gen_next(beep_gen_t *g, int32_t *v)
 		uint32_t idx = g->phase >> 26;
 		int32_t frac = (int32_t)((g->phase >> 16) & 0x3FFu);
 		int32_t a = beep_sine[idx], b = beep_sine[(idx + 1) & 63u];
-		out = ((a + (((b - a) * frac) >> 10)) * amp) >> 15;
+		int32_t sum = a + (((b - a) * frac) >> 10);
+		if (g->step2 != 0) {
+			// Each at 9/16: the pair's peak (1.76 of one) stays inside full scale
+			idx = g->phase2 >> 26;
+			frac = (int32_t)((g->phase2 >> 16) & 0x3FFu);
+			a = beep_sine[idx];
+			b = beep_sine[(idx + 1) & 63u];
+			sum = ((sum + a + (((b - a) * frac) >> 10)) * 9) >> 4;
+			g->phase2 += g->step2;
+		}
+		out = (sum * amp) >> 15;
 		g->phase += g->step;
 		g->step += g->dstep;
 	}

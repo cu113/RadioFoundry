@@ -38,6 +38,7 @@ typedef enum {
 	BEEP_TX_PERMIT_P25,	// P25: talk now
 	BEEP_TX_PERMIT_NXDN,	// NXDN: talk now
 	BEEP_TX_PERMIT_YSF,	// YSF: talk now
+	BEEP_TX_PERMIT_DMR_ENC,	// DMR: talk now, the call goes out encrypted (privacy or AES): TX_PERMIT an octave fuller
 	BEEP_COUNT
 } beep_t;
 
@@ -54,6 +55,10 @@ typedef struct {
 #define BEEP_HZ_SWEEP		1u
 #define BEEP_SWEEP_LO_HZ	150u
 #define BEEP_SWEEP_HI_HZ	3800u	// the 8 kHz stream's band, short of its 4 kHz edge
+// A tone's hz with this bit set also sounds the octave below, at the same level (the pair at the level of one tone).
+// The PCM route only: the tone route plays the hz alone
+#define BEEP_HZ_OCTAVE		0x8000u
+#define BEEP_HZ_MASK		0x7FFFu
 
 typedef struct {
 	uint32_t played;	// patterns started
@@ -78,6 +83,7 @@ typedef struct {
 	uint32_t left;		// samples left in the step
 	uint32_t len;		// samples in the step
 	uint32_t phase, step, dstep;
+	uint32_t phase2, step2;	// the octave below (BEEP_HZ_OCTAVE), 0 for none
 	int32_t amp;		// Q15 of full scale
 } beep_gen_t;
 void beep_gen_start(beep_gen_t *g, const beep_seg_t *s, uint8_t n, int32_t amp_q15);

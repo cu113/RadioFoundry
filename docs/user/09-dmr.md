@@ -269,7 +269,8 @@ Each digital mode has its own tone, so you can tell the mode by ear when you pre
 | Mode | Talk permit tone |
 |---|---|
 | DMR | Four quick notes, falling and rising |
-| P25 | Three short low beeps, the last one longer |
+| DMR with encryption on | The same four notes, lower and fuller |
+| P25 | Three short low beeps, then a longer one after a short pause |
 | NXDN | Three quick beeps |
 | YSF | One short beep |
 

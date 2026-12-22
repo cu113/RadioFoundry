@@ -2007,7 +2007,8 @@ static void permit_play(radio_sm_t *sm, uint8_t b)
 		return;
 	}
 	if (sig_out(sm, SIG_EV_BEGIN) == SIG_OUT_DEFAULT) {
-		beep(sm, b);
+		// An encrypted call (privacy or AES) has a permit of its own, so the user hears it before talking
+		beep(sm, sm->view.dmr.privacy ? BEEP_TX_PERMIT_DMR_ENC : b);
 	} else {
 		sig_local(sm, SIG_EV_BEGIN);
 	}

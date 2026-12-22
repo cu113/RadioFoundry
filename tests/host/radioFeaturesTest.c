@@ -19,6 +19,7 @@
 #include "dmr/call/dmr_call.h"
 #include "dmr/call/dmr_lc.h"
 #include "dmr/ambe/ambeVoice.h"
+#include "dmr/dmrPrivacy.h"
 #include "sim/dmr_sim_modem.h"
 #include "settings/settings.h"
 #include "radio/tx_limit.h"
@@ -4940,8 +4941,30 @@ static void test_dmr_beeps(void)
 	CHECK(vs.tx_mic_muted == 7 + BEEP_ECHO_BLOCKS);
 	CHECK(v_enc_blocks - v_enc_tone == vs.tx_mic_muted && v_enc_blocks > vs.tx_mic_muted + 10);
 	CHECK(v_enc_first == 1 && v_enc_last == v_enc_blocks);
+	CHECK(b1.last == BEEP_TX_PERMIT);
 	req(RREQ_PTT, 0);
 	run(1000);
+#if CONFIG_DMR_PRIVACY
+	// Encryption on: the encrypted call's own permit, and the clear one again once it is off
+	req(RREQ_DMR_PRIVACY, (int32_t)((uint32_t)DMR_PRIVACY_MOTOROLA_BP << 16 | 7u));
+	run(50);
+	CHECK(sm.view.dmr.privacy);
+	beep_get_stats(&b0);
+	req(RREQ_PTT, 1);
+	run(600);
+	beep_get_stats(&b1);
+	CHECK(sm.view.dmr.state == RDMR_TX && b1.played == b0.played + 1 && b1.last == BEEP_TX_PERMIT_DMR_ENC);
+	req(RREQ_PTT, 0);
+	run(1000);
+	req(RREQ_DMR_PRIVACY, 0);
+	run(50);
+	req(RREQ_PTT, 1);
+	run(600);
+	beep_get_stats(&b1);
+	CHECK(b1.last == BEEP_TX_PERMIT);
+	req(RREQ_PTT, 0);
+	run(1000);
+#endif
 	// A host audio session's samples in place of the mic never hear the speaker: nothing is muted
 	audio_mux_host_tx(true, true);
 	beep_get_stats(&b0);

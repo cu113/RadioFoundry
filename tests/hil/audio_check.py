@@ -44,12 +44,14 @@ SWEEP_HZ = -1           # beep_patterns' hz for the sweep segment (beep.h BEEP_H
 
 def beep_patterns(root=ROOT):
     """The beep patterns from core/radio/beep.c, so the tests copy none: {name: [(hz, ms), ...]} with the
-    debug link's names (BEEP_TX_PERMIT -> tx_permit); hz 0 is a silence, SWEEP_HZ the speaker test's sweep."""
+    debug link's names (BEEP_TX_PERMIT -> tx_permit); hz 0 is a silence, SWEEP_HZ the speaker test's sweep. A tone
+    with its octave below (BEEP_HZ_OCTAVE) is given as that lower tone: the hz asked for is its 2nd harmonic."""
     src = open(os.path.join(root, "core", "radio", "beep.c")).read()
     tables = {}
     for name, body in re.findall(r"static const beep_seg_t (p_\w+)\[\]\s*=\s*\{(.*?)\};", src, re.S):
-        tables[name] = [(SWEEP_HZ if h == "BEEP_HZ_SWEEP" else int(h), int(m))
-                        for h, m in re.findall(r"\{\s*(\d+|BEEP_HZ_SWEEP)\s*,\s*(\d+)\s*\}", body)]
+        tables[name] = [(SWEEP_HZ if h == "BEEP_HZ_SWEEP" else int(h) // 2 if octave else int(h), int(m))
+                        for h, octave, m in re.findall(
+                            r"\{\s*(\d+|BEEP_HZ_SWEEP)(\s*\|\s*BEEP_HZ_OCTAVE)?\s*,\s*(\d+)\s*\}", body)]
     out = {}
     for beep, table in re.findall(r"\[BEEP_(\w+)\]\s*=\s*PAT\((p_\w+)\)", src):
         out[beep.lower()] = tables[table]
