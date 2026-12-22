@@ -7515,12 +7515,15 @@ static void rpt_heard(radio_sm_t *sm, uint32_t now_ms)
 	}
 }
 
-// The repeater answered: the talk permit before keying, whatever the board (the operator talks after it, as on a
-// trunked system), then the transmission once it has played
+// The repeater answered: P25's talk permit (before keying on a board whose beeps can't sound on the air, as
+// ptt_down's air path), then the transmission once it has played
 static void rpt_admit(radio_sm_t *sm, uint32_t now_ms)
 {
-	bool early = (board.caps & CAP_BEEP_NOT_ON_AIR) != 0;
-	permit_play(sm, early ? BEEP_TX_PERMIT_SHORT : BEEP_TX_PERMIT);
+#if CONFIG_BEEP
+	if (air_permit_early(sm)) {
+		beep(sm, air_permit_beep(sm));	// before keying; otherwise air_key plays it on the air
+	}
+#endif
 	rpt_step(sm, P25_RPT_PERMIT, now_ms);
 }
 
