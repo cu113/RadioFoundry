@@ -24,10 +24,12 @@
 static const beep_seg_t p_key[] = { { 1000, 25 } };
 static const beep_seg_t p_error[] = { { 400, 150 } };
 // Talk permits, one sound per digital mode so the mode is heard at PTT. DMR: the notes G6 C6 G6 E6, 40 ms each, no
-// gaps (160 ms). P25: three 910 Hz pips, the last longer (150 ms). Both are short enough to play before keying
-// (CAP_BEEP_NOT_ON_AIR) unchanged
+// gaps (160 ms). P25: three 910 Hz pips, the last longer (150 ms). NXDN: three 1000 Hz pips, 20 ms apart (105 ms).
+// YSF: one short 1200 Hz beep (25 ms). All are short enough to play before keying (CAP_BEEP_NOT_ON_AIR) unchanged
 static const beep_seg_t p_permit[] = { { 1568, 40 }, { 1047, 40 }, { 1568, 40 }, { 1319, 40 } };
 static const beep_seg_t p_permit_p25[] = { { 910, 30 }, { 0, 20 }, { 910, 30 }, { 0, 20 }, { 910, 50 } };
+static const beep_seg_t p_permit_nxdn[] = { { 1000, 25 }, { 0, 20 }, { 1000, 20 }, { 0, 20 }, { 1000, 20 } };
+static const beep_seg_t p_permit_ysf[] = { { 1200, 25 } };
 static const beep_seg_t p_deny[] = { { 300, 400 } };
 static const beep_seg_t p_call_end[] = { { 1200, 50 }, { 0, 30 }, { 900, 70 } };
 static const beep_seg_t p_tot[] = { { 1000, 100 }, { 0, 100 }, { 1000, 100 } };
@@ -71,6 +73,8 @@ static const struct {
 	[BEEP_SYSTEM_BACK] = PAT(p_system_back),
 	[BEEP_CALL_ALERT] = PAT(p_call_alert),
 	[BEEP_TX_PERMIT_P25] = PAT(p_permit_p25),
+	[BEEP_TX_PERMIT_NXDN] = PAT(p_permit_nxdn),
+	[BEEP_TX_PERMIT_YSF] = PAT(p_permit_ysf),
 };
 
 // One period of a sine, Q15

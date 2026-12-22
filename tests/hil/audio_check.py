@@ -284,7 +284,7 @@ def check_tones(x, fs, segs, search=None, dur_tol_ms=10.0, ripple_db=12.0, step_
     expect = i0
     prev = None
     win_half = WIN_MS / 2 / HOP_MS
-    for hz, ms in segs:
+    for k, (hz, ms) in enumerate(segs):
         span = ms / 1000 / hop
         if hz == 0:
             expect += span
@@ -310,6 +310,9 @@ def check_tones(x, fs, segs, search=None, dur_tol_ms=10.0, ripple_db=12.0, step_
             plateau = float(np.median(lv[mid_a:mid_b])) if mid_b > mid_a else float(lv[int(s + span / 2)])
             e_lo = int(s + span * 0.5)
             e_hi = int(min(s + span + (long_tol_ms + WIN_MS / 2) / HOP_MS, n - 2))
+            # never as far as the next tone's fall: short tones with short gaps (a pip train) would take it for this one's
+            if k + 2 < len(segs) and segs[k + 1][0] == 0 and segs[k + 2][0] != 0:
+                e_hi = min(e_hi, int(s + span + (segs[k + 1][1] + segs[k + 2][1] / 2) / 1000 / hop))
             if e_hi > e_lo + 1:
                 e = e_lo + int(np.argmin(d[e_lo:e_hi])) + 0.5
                 e, t.fade_db = _past_fade(lv, d, e, int(s + span - (dur_tol_ms + WIN_MS / 2) / HOP_MS), e_hi, win_half,

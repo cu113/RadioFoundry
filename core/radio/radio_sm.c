@@ -7396,7 +7396,12 @@ static void air_stop(radio_sm_t *sm)
 
 static uint8_t air_permit_beep(const radio_sm_t *sm)
 {
-	return sm->view.ch.mode == RADIO_MODE_P25 ? BEEP_TX_PERMIT_P25 : BEEP_TX_PERMIT;
+	switch (sm->view.ch.mode) {
+	case RADIO_MODE_P25: return BEEP_TX_PERMIT_P25;
+	case RADIO_MODE_NXDN: return BEEP_TX_PERMIT_NXDN;
+	case RADIO_MODE_YSF: return BEEP_TX_PERMIT_YSF;
+	default: return BEEP_TX_PERMIT;
+	}
 }
 
 // Whether the permit sounds on this transmission: the talk permit setting, not on a "no beep" channel, not with the

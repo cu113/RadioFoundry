@@ -10692,11 +10692,15 @@ static void test_nxdn_tx(void)
 	nfar_begin(true, 1, 2001, false, 1);
 	run(100);
 
-	// PTT: keyed on the channel's TX frequency at 12.5 kHz, its power, no tone; the provider starts inside the key
+	// PTT: keyed on the channel's TX frequency at 12.5 kHz, its power, no tone; the provider starts inside the key.
+	// NXDN's own talk permit as it keys
 	req(RREQ_PTT, 1);
 	CHECK(sm.view.state == RS_TX && hw.tx_calls == 1 && hw.keyed && fair[0].on && fair[0].begins == 1);
 	CHECK(hw.tx_hz == 446100000 && hw.tx_bw == RADIO_BW_12K5 && hw.tx_tone.type == TONE_NONE && hw.tx_power == 2);
 	CHECK(hw.led[LED_RED] && v->tx != AIR_TX_IDLE);
+	beep_stats_t nb;
+	beep_get_stats(&nb);
+	CHECK(nb.last == BEEP_TX_PERMIT_NXDN);
 	run(1000);
 	CHECK(sm.view.state == RS_TX && fair[0].underruns == 0);
 	// The far radio hears the call: RAN 1, unit 1, group 1; its voice is the encoder's frames
@@ -11721,6 +11725,9 @@ static void test_ysf_vw(void)
 		CHECK((v->flags & RADIO_YSF_RX) && v->rx_vw == (k == 1) && imbeVoiceStreaming() == (k == 1));
 		req(RREQ_PTT, 1);
 		CHECK(sm.view.state == RS_TX && imbeVoiceStreaming() == (k == 0) && ambeVoiceStreaming() == (k == 1));
+		beep_stats_t yb;
+		beep_get_stats(&yb);
+		CHECK(yb.last == BEEP_TX_PERMIT_YSF);	// YSF's own talk permit as it keys
 		run(300);
 		CHECK(sm.view.state == RS_TX && imbeVoiceStreaming() == (k == 0) && ambeVoiceStreaming() == (k == 1));
 		req(RREQ_PTT, 0);

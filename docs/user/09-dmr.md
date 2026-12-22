@@ -268,8 +268,10 @@ Each digital mode has its own tone, so you can tell the mode by ear when you pre
 
 | Mode | Talk permit tone |
 |---|---|
-| DMR, NXDN, YSF | Four quick rising and falling notes |
+| DMR | Four quick notes, falling and rising |
 | P25 | Three short low beeps, the last one longer |
+| NXDN | Three quick beeps |
+| YSF | One short beep |
 
 Most radios play the tone as your voice goes on air. The radio mutes the microphone while the tone plays, so other
 stations don't hear it. Start talking after the tone. A radio whose beeps would be transmitted plays the tone just
