@@ -52,6 +52,7 @@
 //   dlmode:fm|dmr|p25   the debug link sets the mode: the channel's for now, the VFO's own in the VFO
 //   dlvfo:<hz>          the debug link tunes the VFO to hz (it opens, as Find's Tune VFO)
 //   chhz:<n>,<hz>       stored channel n is an FM channel on hz (the air band with "am": received in AM)
+//   chrxo:<n>[,<hz>]    stored channel n (0 = current) is RX only, on hz (its own frequency without one)
 //   hotspot:on|off      the host link enters / leaves hotspot mode
 //   usbnet:off|on|up    USB a serial port, a network adapter, or a network adapter the computer has brought up
 //   fota:<pct>|verify|install|none   a FOTA update (CONFIG_FOTA builds): pct received, verifying, restarting to install
@@ -3873,6 +3874,24 @@ static bool run_token(char *t, char *err, size_t len)
 	if (strcmp(t, "dlsfr") == 0 && arg != NULL) {	// the debug link sets the VFO's SFR byte A (vfo_sfr_byte)
 		ui_svc_vfo_sfr((uint8_t)strtoul(arg, NULL, 0));
 		advance(100);
+		return true;
+	}
+	if (strcmp(t, "chrxo") == 0) {		// stored channel n is RX only
+		unsigned n = 0, hz = 0;
+		channel_t c;
+		if (arg == NULL || sscanf(arg, "%u,%u", &n, &hz) < 1 ||
+		    !codeplug_channel(n ? (uint16_t)n : view.channel_number, &c)) {
+			snprintf(err, len, "bad %s", t);
+			return false;
+		}
+		c.rx_only = true;
+		if (hz != 0)
+			c.rx_hz = c.tx_hz = hz;
+		if (sim_write(n ? (uint16_t)n : view.channel_number, &c) < 0) {
+			snprintf(err, len, "no room for %s", t);
+			return false;
+		}
+		sim_rec.codeplug_writes--;	// the codeplug as found, not a write of the UI's
 		return true;
 	}
 	if (strcmp(t, "chhz") == 0) {		// stored channel n is an FM channel on hz

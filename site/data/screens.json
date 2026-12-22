@@ -103,6 +103,12 @@
    "group": "home",
    "needs": []
   },
+  "home_rx_only": {
+   "group": "home",
+   "needs": [
+    "FM"
+   ]
+  },
   "home_monitor": {
    "group": "home",
    "needs": []

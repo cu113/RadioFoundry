@@ -582,5 +582,5 @@ Either way you can type any frequency, 90.2 for example. In the air band **Auto*
 
 ## Channels the radio can't use
 
-Channels outside the radio's bands don't transmit ("Outside ..."). Receive-only channels show "RX only" as the talk
-target.
+Channels outside the radio's bands don't transmit ("Outside ..."). Receive-only channels show their frequency
+and "RX only" in place of the talk target ("453.2125 RX only").

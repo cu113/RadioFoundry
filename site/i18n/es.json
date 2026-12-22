@@ -325,6 +325,7 @@
  "screen.home_dmr": "Inicio, canal DMR",
  "screen.home_charging": "Inicio, cargando: el rayo sobre la batería",
  "screen.home_fm": "Inicio, canal FM",
+ "screen.home_rx_only": "Inicio, canal de solo RX",
  "screen.home_gps_off": "Inicio, GPS desactivado: una antena parabólica hueca junto a las barras de señal",
  "screen.home_gps_search": "Inicio, GPS activado, buscando: una antena parabólica rellena",
  "screen.home_gps_fix": "Inicio, GPS con posición: la antena parabólica con ondas",
