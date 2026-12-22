@@ -247,6 +247,8 @@ static const flow_t flows[] = {
 #endif
 #if CONFIG_P25
 	// P25 on Home: what PTT calls on the talk line, the NAC in the chips, the caller while a call comes in
+	{ "P25 home: an RX-only channel shows its frequency", "chrxo:3,453218750 up down dlmode:p25", "",
+	  "screen=home shows=453.21875 shows=RX_only hides=TG_1", 0, false },
 	{ "P25 home: talk group and NAC", "dlmode:p25", "", "screen=home shows=TG_1 shows=NAC_293", 0, false },
 	{ "P25 home: the caller", "dlmode:p25", "p25rx:3101234,7", "screen=home shows=ID_3101234 shows=TG_7", 0, false },
 	{ "P25 home: a unit call", "dlmode:p25", "p25rx:3101234,3105555,u", "shows=Private_to_3105555", 0, false },
@@ -2375,6 +2377,39 @@ static void fm_duplex_home_checks(void)
 	}
 }
 
+// An RX-only channel on Home shows its frequency, whole, and says RX only after it (whole too, in every language built),
+// on every display, FM or DMR, idle and with PTT refused. Channels 2 (FM) and 3 (DMR), on the longest frequency there is
+static void rx_only_home_checks(void)
+{
+	static const char *const channels[] = { "chrxo:2,453218750 dlpos:2", "chrxo:3,453218750 up down" };
+	char err[300], word[64];
+	for (int g = 0; g < sim_geom_count; g++) {
+		for (uint8_t l = 0; l < lang_count(); l++) {
+			if (!lang_built(l))
+				continue;
+			for (size_t i = 0; i < sizeof channels / sizeof channels[0]; i++) {
+				sim_reset(&sim_geoms[g], SIM_MAP_K);
+				lang_set(l);
+				snprintf(word, sizeof word, "expect:shows=%s", TR(WORD_RX_ONLY, "RX only"));
+				for (char *p = word; *p != 0; p++)
+					if (*p == ' ')
+						*p = '_';
+				bool ok = sim_run(channels[i], err, sizeof err) &&
+					sim_run("expect:screen=home expect:shows=453.21875", err, sizeof err) &&
+					sim_run(word, err, sizeof err) &&
+					sim_run("pttdown expect:shows=453.21875", err, sizeof err) &&
+					sim_run(word, err, sizeof err);
+				if (!ok) {
+					printf("FAIL RX-only channel on Home [%s %s] %s: %s\n", sim_geoms[g].name,
+						lang_code(l), channels[i], err);
+					fails++;
+				}
+			}
+		}
+	}
+	lang_set(LANG_ENGLISH);
+}
+
 static void no_battery_checks(void)
 {
 	static const struct { const char *name, *script, *expect; } cases[] = {
@@ -2803,6 +2838,7 @@ int main(void)
 	station_checks();
 	vfo_split_dmr_checks();
 	fm_duplex_home_checks();
+	rx_only_home_checks();
 	no_battery_checks();
 	dark_key_checks();
 	volume_bar_checks();
